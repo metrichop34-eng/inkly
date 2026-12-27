@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>!nkly Admin</title>
+  <style>
+    :root {
+      --bg: #f4f3ef;
+      --card: #ffffff;
+      --ink: #111111;
+      --muted: #666670;
+      --accent: #5b4bfe;
+      --green: #16a34a;
+      --amber: #f59e0b;
+      --border: #e2dfd7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: #111;
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .tabs button {
+      padding: 14px;
+      border: 0;
+      background: none;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+    }
+    .tabs button.active {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Swipeable pages */
+    .pager {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+    }
+    .page {
+      min-width: 100%;
+      scroll-snap-align: start;
+      padding: 20px;
+      min-height: calc(100vh - 120px);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .card.milestone {
+      border-left: 5px solid var(--amber);
+      background: #fffdf5;
+    }
+    .card.writer {
+      border-left: 5px solid var(--accent);
+    }
+    .card.reader {
+      border-left: 5px solid var(--green);
+    }
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      margin-top: 8px;
+    }
+    .btn.secondary { background: #eceae4; color: var(--ink); }
+    .btn.green { background: var(--green); color: #fff; }
+    .chat-thread {
+      background: #f6f5f2;
+      border-radius: 14px;
+      padding: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .bubble {
+      padding: 8px 12px;
+      border-radius: 14px;
+      max-width: 85%;
+      font-size: 0.9rem;
+    }
+    .bubble.user { background: #fff; border: 1px solid var(--border); align-self: flex-start; }
+    .bubble.admin { background: var(--accent); color: #fff; align-self: flex-end; }
+    .reply-row { display: flex; gap: 8px; }
+    .reply-row input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    small { color: var(--muted); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <strong>!nkly Admin</strong>
+    <a href="index.html" style="color:#fff; text-decoration:none; font-size:0.9rem;">← Open App</a>
+  </header>
+
+  <div class="tabs">
+    <button class="active" onclick="goPage(0)" id="tab-0">Writers</button>
+    <button onclick="goPage(1)" id="tab-1">Readers</button>
+    <button onclick="goPage(2)" id="tab-2">Text</button>
+  </div>
+
+  <div class="pager" id="pager">
+    <!-- Writers -->
+    <section class="page">
+      <h2>Writers & 5,000-View Milestones</h2>
+      <div id="writersList"></div>
+    </section>
+
+    <!-- Readers -->
+    <section class="page">
+      <h2>Reader Pack Notifications</h2>
+      <div id="readersList"></div>
+    </section>
+
+    <!-- Text -->
+    <section class="page">
+      <h2>In-App Payment Messages</h2>
+      <div id="messagesList"></div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "inkly_state_v2";
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+    function saveState(st) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+    }
+
+    const pager = document.getElementById("pager");
+    function goPage(i) {
+      pager.scrollTo({ left: pager.clientWidth * i, behavior: "smooth" });
+      [0, 1, 2].forEach(idx => document.getElementById("tab-" + idx).classList.toggle("active", idx === i));
+    }
+    pager.addEventListener("scroll", () => {
+      const idx = Math.round(pager.scrollLeft / pager.clientWidth);
+      [0, 1, 2].forEach(i => document.getElementById("tab-" + i).classList.toggle("active", i === idx));
+    });
+
+    function renderAdmin() {
+      const st = loadState();
+      const notes = st.adminNotifications || [];
+      const msgs = st.messages || [];
+
+      // Writers tab (writer signups + 5,000-view milestones)
+      const writerNotes = notes.filter(n => n.type === "writer" || n.type === "milestone");
+      document.getElementById("writersList").innerHTML = writerNotes.length
+        ? writerNotes.map(n => {
+            if (n.type === "milestone") {
+              return `
+                <div class="card milestone">
+                  <strong>🎉 ${n.text}</strong><br/>
+                  <small>${n.createdAt}</small><br/>
+                  <button class="btn ${n.paid ? "secondary" : "green"}" onclick="markPaid('${n.id}')">
+                    ${n.paid ? "Paid ✓" : "Mark ₦1,000 Paid (End of Month)"}
+                  </button>
+                </div>
+              `;
+            }
+            const d = n.details || {};
+            return `
+              <div class="card writer">
+                <strong>✍️ ${n.text}</strong><br/>
+                <small>${n.createdAt}</small>
+                <div style="margin-top:8px; font-size:0.92rem; line-height:1.5;">
+                  Name: <strong>${d.first || ""} ${d.last || ""}</strong><br/>
+                  Age: ${d.age || "-"} · Email: ${d.email || "-"} · Phone: ${d.phone || "-"}
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<p>No writer signups or 5,000-view alerts yet.</p>`;
+
+      // Readers tab (pack purchase notifications + quick credit coins)
+      const readerNotes = notes.filter(n => n.type === "reader_pack");
+      document.getElementById("readersList").innerHTML = readerNotes.length
+        ? readerNotes.map(n => `
+            <div class="card reader">
+              <strong>🎁 ${n.text}</strong><br/>
+              <small>${n.createdAt}</small><br/>
+              <button class="btn ${n.paid ? "secondary" : "green"}" onclick="approvePack('${n.id}')">
+                ${n.paid ? "Coins Added ✓" : `Confirm & Add ${n.details?.coins || 0} Coins`}
+              </button>
+            </div>
+          `).join("")
+        : `<p>No reader pack notifications yet.</p>`;
+
+      // Text tab (grouped by user email)
+      const grouped = {};
+      msgs.forEach(m => {
+        if (!grouped[m.userEmail]) grouped[m.userEmail] = { userName: m.userName || m.userEmail, items: [] };
+        grouped[m.userEmail].items.push(m);
+      });
+      const emails = Object.keys(grouped);
+      document.getElementById("messagesList").innerHTML = emails.length
+        ? emails.map(email => {
+            const g = grouped[email];
+            const safeId = btoa(email).replace(/=/g, "");
+            return `
+              <div class="card">
+                <strong>${g.userName}</strong> <small>(${email})</small>
+                <div class="chat-thread">
+                  ${g.items.map(m => `
+                    <div class="bubble ${m.sender}">
+                      <div>${m.text}</div>
+                      <small style="opacity:0.75;">${m.sender === "admin" ? "You (Admin)" : g.userName} · ${m.createdAt}</small>
+                    </div>
+                  `).join("")}
+                </div>
+                <div class="reply-row">
+                  <input id="reply-${safeId}" placeholder="Reply to ${g.userName}..." />
+                  <button class="btn" style="margin-top:0;" onclick="sendReply('${email}', '${safeId}')">Send</button>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<p>No payment messages yet. When a user clicks a pack in !nkly, their chat shows up here.</p>`;
+    }
+
+    window.markPaid = id => {
+      const st = loadState();
+      const n = (st.adminNotifications || []).find(x => x.id === id);
+      if (n) n.paid = true;
+      saveState(st);
+      renderAdmin();
+    };
+
+    window.approvePack = id => {
+      const st = loadState();
+      const n = (st.adminNotifications || []).find(x => x.id === id);
+      if (!n || n.paid) return;
+      const acct = st.accounts?.[n.details?.email];
+      if (acct && n.details?.coins) {
+        acct.coins = (acct.coins || 0) + Number(n.details.coins);
+      }
+      n.paid = true;
+      saveState(st);
+      renderAdmin();
+    };
+
+    window.sendReply = (email, safeId) => {
+      const input = document.getElementById("reply-" + safeId);
+      const text = input.value.trim();
+      if (!text) return;
+      const st = loadState();
+      st.messages = st.messages || [];
+      st.messages.push({
+        id: "m_" + Date.now(),
+        userEmail: email,
+        userName: "Admin",
+        sender: "admin",
+        text,
+        createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      saveState(st);
+      renderAdmin();
+    };
+
+    renderAdmin();
+    window.addEventListener("storage", renderAdmin);
+  </script>
+</body>
+</html>
