@@ -29,6 +29,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #26262b;
+      color: #e5e2dc;
     }
     .tabs {
       display: grid;
@@ -49,8 +58,6 @@
       color: var(--ink);
       border-bottom-color: var(--accent);
     }
-
-    /* Swipeable pages */
     .pager {
       display: flex;
       overflow-x: auto;
@@ -70,16 +77,9 @@
       padding: 16px;
       margin-bottom: 12px;
     }
-    .card.milestone {
-      border-left: 5px solid var(--amber);
-      background: #fffdf5;
-    }
-    .card.writer {
-      border-left: 5px solid var(--accent);
-    }
-    .card.reader {
-      border-left: 5px solid var(--green);
-    }
+    .card.milestone { border-left: 5px solid var(--amber); background: #fffdf5; }
+    .card.writer { border-left: 5px solid var(--accent); }
+    .card.reader { border-left: 5px solid var(--green); }
     .btn {
       border: 0;
       border-radius: 999px;
@@ -103,20 +103,17 @@
       gap: 8px;
       margin: 10px 0;
     }
-    .bubble {
-      padding: 8px 12px;
-      border-radius: 14px;
-      max-width: 85%;
-      font-size: 0.9rem;
-    }
+    .bubble { padding: 8px 12px; border-radius: 14px; max-width: 85%; font-size: 0.9rem; }
     .bubble.user { background: #fff; border: 1px solid var(--border); align-self: flex-start; }
     .bubble.admin { background: var(--accent); color: #fff; align-self: flex-end; }
-    .reply-row { display: flex; gap: 8px; }
-    .reply-row input {
+    .reply-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .reply-row input, .reply-row select {
       flex: 1;
+      min-width: 180px;
       padding: 10px 12px;
       border-radius: 999px;
       border: 1px solid var(--border);
+      background: #fff;
     }
     small { color: var(--muted); }
   </style>
@@ -124,7 +121,10 @@
 <body>
 
   <header>
-    <strong>!nkly Admin</strong>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <strong>!nkly Admin</strong>
+      <span class="badge">Local Mode (inkly_state_v3)</span>
+    </div>
     <a href="index.html" style="color:#fff; text-decoration:none; font-size:0.9rem;">← Open App</a>
   </header>
 
@@ -135,37 +135,36 @@
   </div>
 
   <div class="pager" id="pager">
-    <!-- Writers -->
     <section class="page">
       <h2>Writers & 5,000-View Milestones</h2>
       <div id="writersList"></div>
     </section>
 
-    <!-- Readers -->
     <section class="page">
       <h2>Reader Pack Notifications</h2>
       <div id="readersList"></div>
     </section>
 
-    <!-- Text -->
     <section class="page">
-      <h2>In-App Payment Messages</h2>
+      <h2>In-App Payment Messages & Grants</h2>
       <div id="messagesList"></div>
     </section>
   </div>
 
   <script>
-    const STORAGE_KEY = "inkly_state_v2";
+    const STORAGE_KEY = "inkly_state_v3";
+    const normEmail = e => (e || "").trim().toLowerCase();
 
     function loadState() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      } catch {
-        return {};
-      }
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch { return {}; }
     }
     function saveState(st) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+      } catch {
+        alert("Could not save to localStorage (storage full).");
+      }
     }
 
     const pager = document.getElementById("pager");
@@ -180,10 +179,10 @@
 
     function renderAdmin() {
       const st = loadState();
-      const notes = st.adminNotifications || [];
-      const msgs = st.messages || [];
+      const notes = Array.isArray(st.adminNotifications) ? st.adminNotifications : [];
+      const msgs = Array.isArray(st.messages) ? st.messages : [];
+      const accounts = st.accounts && typeof st.accounts === "object" ? st.accounts : {};
 
-      // Writers tab (writer signups + 5,000-view milestones)
       const writerNotes = notes.filter(n => n.type === "writer" || n.type === "milestone");
       document.getElementById("writersList").innerHTML = writerNotes.length
         ? writerNotes.map(n => {
@@ -191,7 +190,7 @@
               return `
                 <div class="card milestone">
                   <strong>🎉 ${n.text}</strong><br/>
-                  <small>${n.createdAt}</small><br/>
+                  <small>${n.createdAt || ""}</small><br/>
                   <button class="btn ${n.paid ? "secondary" : "green"}" onclick="markPaid('${n.id}')">
                     ${n.paid ? "Paid ✓" : "Mark ₦1,000 Paid (End of Month)"}
                   </button>
@@ -202,7 +201,7 @@
             return `
               <div class="card writer">
                 <strong>✍️ ${n.text}</strong><br/>
-                <small>${n.createdAt}</small>
+                <small>${n.createdAt || ""}</small>
                 <div style="margin-top:8px; font-size:0.92rem; line-height:1.5;">
                   Name: <strong>${d.first || ""} ${d.last || ""}</strong><br/>
                   Age: ${d.age || "-"} · Email: ${d.email || "-"} · Phone: ${d.phone || "-"}
@@ -212,13 +211,12 @@
           }).join("")
         : `<p>No writer signups or 5,000-view alerts yet.</p>`;
 
-      // Readers tab (pack purchase notifications + quick credit coins)
       const readerNotes = notes.filter(n => n.type === "reader_pack");
       document.getElementById("readersList").innerHTML = readerNotes.length
         ? readerNotes.map(n => `
             <div class="card reader">
               <strong>🎁 ${n.text}</strong><br/>
-              <small>${n.createdAt}</small><br/>
+              <small>${n.createdAt || ""}</small><br/>
               <button class="btn ${n.paid ? "secondary" : "green"}" onclick="approvePack('${n.id}')">
                 ${n.paid ? "Coins Added ✓" : `Confirm & Add ${n.details?.coins || 0} Coins`}
               </button>
@@ -226,31 +224,57 @@
           `).join("")
         : `<p>No reader pack notifications yet.</p>`;
 
-      // Text tab (grouped by user email)
       const grouped = {};
       msgs.forEach(m => {
-        if (!grouped[m.userEmail]) grouped[m.userEmail] = { userName: m.userName || m.userEmail, items: [] };
-        grouped[m.userEmail].items.push(m);
+        const key = normEmail(m.userEmail);
+        if (!key) return;
+        if (!grouped[key]) grouped[key] = { email: key, userName: m.userName || key, items: [] };
+        grouped[key].items.push(m);
       });
-      const emails = Object.keys(grouped);
-      document.getElementById("messagesList").innerHTML = emails.length
-        ? emails.map(email => {
-            const g = grouped[email];
-            const safeId = btoa(email).replace(/=/g, "");
+      const keys = Object.keys(grouped);
+      document.getElementById("messagesList").innerHTML = keys.length
+        ? keys.map(key => {
+            const g = grouped[key];
+            const safeId = btoa(unescape(encodeURIComponent(key))).replace(/=/g, "");
+            const acctExists = Boolean(accounts[key]);
             return `
               <div class="card">
-                <strong>${g.userName}</strong> <small>(${email})</small>
+                <strong>${g.userName}</strong> <small>(${g.email})</small>
+                ${!acctExists ? `<div style="margin-top:4px;"><small style="color:#b45309;">Account not found in this browser's localStorage.</small></div>` : ""}
                 <div class="chat-thread">
                   ${g.items.map(m => `
                     <div class="bubble ${m.sender}">
                       <div>${m.text}</div>
-                      <small style="opacity:0.75;">${m.sender === "admin" ? "You (Admin)" : g.userName} · ${m.createdAt}</small>
+                      <small style="opacity:0.75;">${m.sender === "admin" ? "You (Admin)" : g.userName} · ${m.createdAt || ""}</small>
                     </div>
                   `).join("")}
                 </div>
-                <div class="reply-row">
+                <div class="reply-row" style="margin-top:0;">
                   <input id="reply-${safeId}" placeholder="Reply to ${g.userName}..." />
-                  <button class="btn" style="margin-top:0;" onclick="sendReply('${email}', '${safeId}')">Send</button>
+                  <button class="btn" style="margin-top:0;" onclick="sendReply('${g.email}', '${safeId}')">Send</button>
+                </div>
+                <div class="reply-row">
+                  <select id="grant-${safeId}">
+                    <option value="font:'Playfair Display', Georgia, serif">Font: Playfair Display</option>
+                    <option value="font:'Lora', Georgia, serif">Font: Lora</option>
+                    <option value="font:'Merriweather', Georgia, serif">Font: Merriweather</option>
+                    <option value="font:'Cormorant Garamond', Georgia, serif">Font: Cormorant Garamond</option>
+                    <option value="font:'Cinzel', Georgia, serif">Font: Cinzel</option>
+                    <option value="font:'Dancing Script', cursive">Font: Dancing Script</option>
+                    <option value="font:'Pacifico', cursive">Font: Pacifico</option>
+                    <option value="font:'Caveat', cursive">Font: Caveat</option>
+                    <option value="font:'Bebas Neue', Arial, sans-serif">Font: Bebas Neue</option>
+                    <option value="font:'Oswald', Arial, sans-serif">Font: Oswald</option>
+                    <option value="font:'Space Grotesk', Arial, sans-serif">Font: Space Grotesk</option>
+                    <option value="font:'Raleway', Arial, sans-serif">Font: Raleway</option>
+                    <option value="font:'Courier New', monospace">Font: Courier New</option>
+                    <option value="ai:classic">Classic AI (3 months)</option>
+                    <option value="ai:standard">Standard AI (1 year)</option>
+                    <option value="coins:10">Add 10 Coins</option>
+                    <option value="coins:25">Add 25 Coins</option>
+                    <option value="coins:100">Add 100 Coins</option>
+                  </select>
+                  <button class="btn green" style="margin-top:0;" onclick="grantPack('${g.email}', '${safeId}')">Grant Pack</button>
                 </div>
               </div>
             `;
@@ -270,10 +294,10 @@
       const st = loadState();
       const n = (st.adminNotifications || []).find(x => x.id === id);
       if (!n || n.paid) return;
-      const acct = st.accounts?.[n.details?.email];
-      if (acct && n.details?.coins) {
-        acct.coins = (acct.coins || 0) + Number(n.details.coins);
-      }
+      const emailKey = normEmail(n.details?.email);
+      const acct = st.accounts?.[emailKey];
+      if (!acct) return alert("Account not found in this browser's localStorage.");
+      if (n.details?.coins) acct.coins = (acct.coins || 0) + Number(n.details.coins);
       n.paid = true;
       saveState(st);
       renderAdmin();
@@ -287,12 +311,55 @@
       st.messages = st.messages || [];
       st.messages.push({
         id: "m_" + Date.now(),
-        userEmail: email,
+        userEmail: normEmail(email),
         userName: "Admin",
         sender: "admin",
         text,
         createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       });
+      saveState(st);
+      renderAdmin();
+    };
+
+    window.grantPack = (email, safeId) => {
+      const key = normEmail(email);
+      const val = document.getElementById("grant-" + safeId).value;
+      const st = loadState();
+      const acct = st.accounts?.[key];
+      if (!acct) return alert("Account not found in this browser's localStorage.");
+
+      const now = Date.now();
+      let label = "";
+
+      if (val.startsWith("font:")) {
+        const fontCss = val.slice(5);
+        acct.unlockedFonts = acct.unlockedFonts || ["Arial"];
+        if (!acct.unlockedFonts.includes(fontCss)) acct.unlockedFonts.push(fontCss);
+        label = `Font "${fontCss.split(",")[0].replace(/'/g, "")}" unlocked`;
+      } else if (val === "ai:classic") {
+        acct.aiPlan = "classic";
+        acct.aiExpiresAt = now + 90 * 24 * 60 * 60 * 1000;
+        label = "Classic AI (3 months) activated";
+      } else if (val === "ai:standard") {
+        acct.aiPlan = "standard";
+        acct.aiExpiresAt = now + 365 * 24 * 60 * 60 * 1000;
+        label = "Standard AI (1 year) activated";
+      } else if (val.startsWith("coins:")) {
+        const amt = Number(val.slice(6)) || 0;
+        acct.coins = (acct.coins || 0) + amt;
+        label = `${amt} coins added`;
+      }
+
+      st.messages = st.messages || [];
+      st.messages.push({
+        id: "m_" + Date.now(),
+        userEmail: key,
+        userName: "Admin",
+        sender: "admin",
+        text: `Payment confirmed — ${label}.`,
+        createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+
       saveState(st);
       renderAdmin();
     };
