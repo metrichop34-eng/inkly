@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>!nkly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@600&family=Cinzel:wght@600&family=Cormorant+Garamond:wght@500;700&family=Dancing+Script:wght@600&family=Lora:wght@400;600&family=Merriweather:wght@400;700&family=Oswald:wght@500&family=Pacifico&family=Playfair+Display:wght@500;700&family=Raleway:wght@400;600&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #faf9f6;
@@ -26,7 +29,6 @@
       min-height: 100vh;
     }
 
-    /* Splash */
     #splash {
       position: fixed;
       inset: 0;
@@ -54,13 +56,16 @@
       cursor: pointer;
       background: var(--ink);
       color: #fff;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .btn.secondary { background: #eceae4; color: var(--ink); }
     .btn.accent { background: var(--accent); color: #fff; }
     .btn.amber { background: var(--amber); color: #111; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* App Shell */
     #app { display: none; padding-bottom: 88px; max-width: 960px; margin: 0 auto; }
     header {
       display: flex;
@@ -86,6 +91,50 @@
 
     .screen { display: none; padding: 20px; }
     .screen.active { display: block; }
+
+    /* Full-screen Story Reader */
+    #screen-reader {
+      padding: 0 0 40px;
+      max-width: none;
+      background: var(--bg);
+      min-height: calc(100vh - 64px);
+    }
+    .reader-top {
+      position: sticky;
+      top: 61px;
+      z-index: 15;
+      background: rgba(250, 249, 246, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+    }
+    .reader-title {
+      margin: 10px 0 4px;
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      line-height: 1.15;
+    }
+    .reader-cover {
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+      display: block;
+    }
+    .reader-body {
+      padding: 24px 20px;
+      font-size: 1.12rem;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .reader-nav {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 16px 20px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
 
     .grid {
       display: grid;
@@ -114,7 +163,6 @@
     }
     .story-body { padding: 12px; }
 
-    /* Packs */
     .pack-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -126,18 +174,10 @@
       border-radius: 20px;
       padding: 16px;
       cursor: pointer;
-      transition: transform 0.15s ease;
     }
-    .pack-card:hover { transform: translateY(-2px); }
     .pack-price { font-weight: 900; font-size: 1.15rem; color: var(--accent); margin-top: 8px; }
 
-    /* Profile */
-    .profile-top {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
+    .profile-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
     .coin-banner {
       background: #fffbeb;
       border: 1.5px solid #fcd34d;
@@ -161,13 +201,7 @@
     }
     .menu-box.open { display: flex; }
 
-    /* Editor */
-    .editor-layout {
-      display: grid;
-      grid-template-columns: 1fr 140px;
-      gap: 16px;
-      align-items: start;
-    }
+    .editor-layout { display: grid; grid-template-columns: 1fr 140px; gap: 16px; align-items: start; }
     .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
     .tool-btn {
       background: var(--card);
@@ -203,7 +237,6 @@
       resize: vertical;
     }
 
-    /* Bottom Nav */
     nav.bottom-bar {
       position: fixed;
       bottom: 0;
@@ -229,7 +262,6 @@
     }
     nav.bottom-bar button.active { color: var(--ink); font-weight: 700; }
 
-    /* Modal & Chat */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -269,12 +301,7 @@
       gap: 8px;
       margin-bottom: 10px;
     }
-    .bubble {
-      padding: 8px 12px;
-      border-radius: 14px;
-      max-width: 85%;
-      font-size: 0.9rem;
-    }
+    .bubble { padding: 8px 12px; border-radius: 14px; max-width: 85%; font-size: 0.9rem; }
     .bubble.user { background: var(--accent); color: #fff; align-self: flex-end; }
     .bubble.admin { background: #fff; border: 1px solid var(--border); align-self: flex-start; }
 
@@ -299,13 +326,11 @@
 </head>
 <body>
 
-  <!-- Splash -->
   <div id="splash">
     <h1>!nkly</h1>
     <button class="btn" id="loadBtn">Load</button>
   </div>
 
-  <!-- App -->
   <div id="app">
     <header>
       <span class="brand">!nkly</span>
@@ -315,20 +340,28 @@
       </div>
     </header>
 
-    <!-- Home -->
     <section id="screen-home" class="screen active">
       <h2>Stories</h2>
       <div class="grid" id="homeStories"></div>
     </section>
 
-    <!-- Search -->
+    <section id="screen-reader" class="screen">
+      <img id="readerCover" class="reader-cover" style="display:none;" alt="Book cover" />
+      <div class="reader-top">
+        <button class="btn secondary" id="closeReaderBtn">← Back to Stories</button>
+        <h1 class="reader-title" id="readerTitle"></h1>
+        <small id="readerMeta" style="color:var(--muted);"></small>
+      </div>
+      <div class="reader-body" id="readerBody"></div>
+      <div class="reader-nav" id="readerNav"></div>
+    </section>
+
     <section id="screen-search" class="screen">
       <h2>Search</h2>
       <input id="searchInput" placeholder="Search titles or authors..." />
       <div class="grid" id="searchResults"></div>
     </section>
 
-    <!-- Packs -->
     <section id="screen-packs" class="screen">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <h2 id="packsTitle" style="margin:0;">Packs</h2>
@@ -337,7 +370,6 @@
       <div class="pack-grid" id="packsList"></div>
     </section>
 
-    <!-- Me -->
     <section id="screen-me" class="screen">
       <div id="authBox">
         <h2>Sign Up</h2>
@@ -366,6 +398,7 @@
           <button class="btn secondary" id="logoutBtn">Log out</button>
           <button class="btn secondary" id="switchAcctBtn">Switch accounts</button>
           <button class="btn secondary" id="helpBtn">Help</button>
+          <a class="btn secondary" href="admin.html">Admin Portal</a>
         </div>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
@@ -385,7 +418,6 @@
       </div>
     </section>
 
-    <!-- Editor -->
     <section id="screen-editor" class="screen">
       <button class="btn secondary" id="backFromEditor" style="margin-bottom:12px;">← Back to Profile</button>
       <input id="editorTitle" placeholder="Story title" style="font-size:1.2rem; font-weight:700;" />
@@ -402,7 +434,6 @@
       </div>
     </section>
 
-    <!-- Bottom Bar -->
     <nav class="bottom-bar">
       <button data-screen="me" id="nav-me"><span>👤</span><span>Me</span></button>
       <button data-screen="home" id="nav-home" class="active"><span>🏠</span><span>Home</span></button>
@@ -411,14 +442,13 @@
     </nav>
   </div>
 
-  <!-- Modal -->
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal" id="modalBox"></div>
   </div>
 
   <script>
     const HELP_PHONE = "09123930679";
-    const STORAGE_KEY = "inkly_state_v2";
+    const STORAGE_KEY = "inkly_state_v3";
     const FREE_EPISODES = 5;
     const UNLOCK_COST = 7;
 
@@ -444,74 +474,69 @@
       { id: "standard", name: "Standard AI", amount: "Unlimited AI (1 year)", price: "₦3,500" }
     ];
 
-    const FONTS = ["Arial", "Georgia", "Courier New", "Trebuchet MS", "Palatino Linotype", "Verdana"];
+    const FONTS = [
+      "Arial",
+      "'Playfair Display', Georgia, serif",
+      "'Lora', Georgia, serif",
+      "'Merriweather', Georgia, serif",
+      "'Cormorant Garamond', Georgia, serif",
+      "'Cinzel', Georgia, serif",
+      "'Dancing Script', cursive",
+      "'Pacifico', cursive",
+      "'Caveat', cursive",
+      "'Bebas Neue', Arial, sans-serif",
+      "'Oswald', Arial, sans-serif",
+      "'Space Grotesk', Arial, sans-serif",
+      "'Raleway', Arial, sans-serif",
+      "'Courier New', monospace"
+    ];
 
     const defaultState = () => ({
       currentEmail: null,
       accounts: {},
-      stories: [
-        {
-          id: "s1",
-          title: "Midnight Lagos Signals",
-          author: "Adaeze",
-          authorEmail: "adaeze@example.com",
-          cover: "",
-          status: "published",
-          views: 4999, // one click away from 5,000 so you can test the reward popup!
-          rewardNotified: false,
-          rewardPaid: false,
-          episodes: [
-            "Episode 1: The radio clicked on at 2:14 AM with a voice nobody recognized.",
-            "Episode 2: The static formed a street name near the old bridge.",
-            "Episode 3: Two shadows waited beneath the flickering yellow streetlamp.",
-            "Episode 4: A sealed envelope sat dry inside the rain puddle.",
-            "Episode 5: Inside was a single ticket stamped with tomorrow's date.",
-            "Episode 6 (Locked): The conductor asked for a name nobody had used in ten years.",
-            "Episode 7 (Locked): Every light in the train turned violet at midnight."
-          ]
-        }
-      ],
-      adminNotifications: [], // { id, type: 'writer'|'milestone'|'reader_pack', text, details, paid, createdAt }
-      messages: [], // { id, userEmail, userName, sender: 'user'|'admin', text, packLabel, createdAt }
+      stories: [],
+      adminNotifications: [],
+      messages: [],
       draftStory: null
     });
 
     let state = loadState();
+    let lastScreenBeforeReader = "home";
 
+    function normEmail(e) { return (e || "").trim().toLowerCase(); }
     function loadState() {
       try {
-        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        return { ...defaultState(), ...parsed };
+        return { ...defaultState(), ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
       } catch {
         return defaultState();
       }
     }
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        alert("Storage full: try a shorter prompt or clear old test covers.");
+      }
     }
     function currentUser() {
       return state.currentEmail ? state.accounts[state.currentEmail] : null;
+    }
+    function hasUnlimitedAi(u) {
+      return Boolean(u && u.aiPlan && u.aiExpiresAt && Date.now() < u.aiExpiresAt);
     }
 
     function pushAdminNote(type, text, details = {}) {
       state.adminNotifications.unshift({
         id: "n_" + Date.now() + Math.random().toString(36).slice(2, 6),
-        type,
-        text,
-        details,
-        paid: false,
-        createdAt: new Date().toLocaleString()
+        type, text, details, paid: false, createdAt: new Date().toLocaleString()
       });
       saveState();
     }
 
-    // Check 5,000-view reward pop-up for logged-in writer
     function checkWriterRewards() {
       const u = currentUser();
       if (!u || u.role !== "writer") return;
-      const won = state.stories.find(
-        s => s.authorEmail === u.email && s.views >= 5000 && !s.rewardNotified
-      );
+      const won = state.stories.find(s => s.authorEmail === u.email && s.views >= 5000 && !s.rewardNotified);
       if (won) {
         won.rewardNotified = true;
         saveState();
@@ -524,7 +549,6 @@
       }
     }
 
-    // Splash
     document.getElementById("loadBtn").onclick = () => {
       document.getElementById("splash").style.display = "none";
       document.getElementById("app").style.display = "block";
@@ -532,7 +556,6 @@
       checkWriterRewards();
     };
 
-    // Nav
     document.querySelectorAll("nav.bottom-bar button").forEach(btn => {
       btn.onclick = () => goScreen(btn.dataset.screen);
     });
@@ -543,17 +566,12 @@
       renderAll();
     }
 
-    // Modal
     const backdrop = document.getElementById("modalBackdrop");
     const modalBox = document.getElementById("modalBox");
-    function openModal(html) {
-      modalBox.innerHTML = html;
-      backdrop.classList.add("open");
-    }
+    function openModal(html) { modalBox.innerHTML = html; backdrop.classList.add("open"); }
     function closeModal() { backdrop.classList.remove("open"); }
     backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
 
-    // In-App Payment Chat (syncs to Admin -> Text)
     function openPaymentChat(packLabel = "", readerPackCoins = 0) {
       const u = currentUser();
       if (!u) {
@@ -566,28 +584,26 @@
       }
 
       if (packLabel && u.role !== "writer" && readerPackCoins > 0) {
-        const displayName = u.writerInfo ? `${u.writerInfo.first}` : u.email;
+        const displayName = u.writerInfo ? u.writerInfo.first : u.email;
         pushAdminNote("reader_pack", `${displayName} requested ${packLabel}`, {
-          email: u.email,
-          coins: readerPackCoins,
-          packLabel
+          email: u.email, coins: readerPackCoins, packLabel
         });
       }
 
       const renderChat = () => {
-        const thread = state.messages.filter(m => m.userEmail === u.email);
+        const thread = state.messages.filter(m => normEmail(m.userEmail) === u.email);
         openModal(`
-          <h3>Payment Chat</h3>
+          <h3>Payment Chat (${u.email})</h3>
           ${packLabel ? `<p style="font-size:0.88rem; color:var(--accent); font-weight:700;">Selected: ${packLabel}</p>` : ""}
-          <div class="chat-box" id="chatThread">
+          <div class="chat-box">
             ${thread.length ? thread.map(m => `
               <div class="bubble ${m.sender}">
                 <div>${m.text}</div>
                 <small style="opacity:0.7; font-size:0.7rem;">${m.sender === "admin" ? "Admin" : "You"} · ${m.createdAt}</small>
               </div>
-            `).join("") : `<p style="color:var(--muted); margin:0;">Type a message to pay or ask about your pack. Admin will reply right here!</p>`}
+            `).join("") : `<p style="color:var(--muted); margin:0;">No messages on this account yet.</p>`}
           </div>
-          <textarea class="chat-input" id="chatMsgInput" rows="2" placeholder="Write your message...">${packLabel && !thread.length ? `Hi Admin, I want to pay for ${packLabel}.` : ""}</textarea>
+          <textarea class="chat-input" id="chatMsgInput" rows="2" placeholder="Write your message..."></textarea>
           <div style="display:flex; gap:8px;">
             <button class="btn accent" id="sendChatBtn">Send</button>
             <button class="btn secondary" onclick="closeModal()">Close</button>
@@ -614,9 +630,8 @@
     }
     document.getElementById("openChatBtn").onclick = () => openPaymentChat("", 0);
 
-    // Auth
     document.getElementById("authEnterBtn").onclick = () => {
-      const email = document.getElementById("authEmail").value.trim();
+      const email = normEmail(document.getElementById("authEmail").value);
       const phone = document.getElementById("authPhone").value.trim();
       const p1 = document.getElementById("authPass").value;
       const p2 = document.getElementById("authPass2").value;
@@ -626,17 +641,10 @@
       }
       if (!state.accounts[email]) {
         state.accounts[email] = {
-          email, phone,
-          role: null,
-          writerInfo: null,
-          coins: 0,
-          readIds: [],
-          unlockedStoryIds: [],
-          unlockedFonts: ["Arial"],
-          aiHistory: [],
-          aiImages: [],
-          aiUsedToday: 0,
-          aiDay: new Date().toDateString()
+          email, phone, role: null, writerInfo: null, coins: 0,
+          readIds: [], unlockedStoryIds: [], unlockedFonts: ["Arial"],
+          aiPlan: null, aiExpiresAt: 0,
+          aiHistory: [], aiImages: [], aiUsedToday: 0, aiDay: new Date().toDateString()
         };
       }
       state.currentEmail = email;
@@ -644,23 +652,13 @@
 
       openModal(`
         <h3>Choose your role</h3>
-        <p>Do you want to be a reader or a writer?</p>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <button class="btn accent" id="pickReader">Reader</button>
           <button class="btn" id="pickWriter">Writer</button>
         </div>
       `);
-
-      document.getElementById("pickReader").onclick = () => {
-        state.accounts[email].role = "reader";
-        saveState();
-        closeModal();
-        goScreen("home");
-      };
-      document.getElementById("pickWriter").onclick = () => openWriterForm(email, () => {
-        closeModal();
-        goScreen("me");
-      });
+      document.getElementById("pickReader").onclick = () => { state.accounts[email].role = "reader"; saveState(); closeModal(); goScreen("home"); };
+      document.getElementById("pickWriter").onclick = () => openWriterForm(email, () => { closeModal(); goScreen("me"); });
     };
 
     function openWriterForm(email, onDone) {
@@ -669,20 +667,17 @@
         <input id="wFirst" placeholder="First name" />
         <input id="wLast" placeholder="Last name" />
         <input id="wAge" type="number" placeholder="Age" />
-        <input id="wEmail" type="email" value="${email}" placeholder="Email" />
-        <input id="wPhone" type="tel" value="${state.accounts[email].phone || ""}" placeholder="Phone number" />
+        <input id="wEmail" type="email" value="${email}" />
+        <input id="wPhone" type="tel" value="${state.accounts[email].phone || ""}" />
         <button class="btn accent" id="saveWriterBtn">Continue</button>
       `);
       document.getElementById("saveWriterBtn").onclick = () => {
         const first = document.getElementById("wFirst").value.trim();
         const last = document.getElementById("wLast").value.trim();
         const age = document.getElementById("wAge").value.trim();
-        const wEmail = document.getElementById("wEmail").value.trim();
+        const wEmail = normEmail(document.getElementById("wEmail").value);
         const wPhone = document.getElementById("wPhone").value.trim();
-        if (!first || !last || !age || !wEmail || !wPhone) {
-          alert("Please fill all writer fields.");
-          return;
-        }
+        if (!first || !last || !age || !wEmail || !wPhone) return alert("Fill all writer fields.");
         const acct = state.accounts[email];
         acct.role = "writer";
         acct.writerInfo = { first, last, age, email: wEmail, phone: wPhone };
@@ -692,86 +687,49 @@
       };
     }
 
-    // Settings
-    document.getElementById("settingsBtn").onclick = () => {
-      document.getElementById("settingsMenu").classList.toggle("open");
-    };
+    document.getElementById("settingsBtn").onclick = () => document.getElementById("settingsMenu").classList.toggle("open");
     document.getElementById("logoutBtn").onclick = () => { state.currentEmail = null; saveState(); location.reload(); };
     document.getElementById("switchAcctBtn").onclick = () => { state.currentEmail = null; saveState(); location.reload(); };
-    document.getElementById("helpBtn").onclick = () => {
-      openModal(`
-        <h3>Help</h3>
-        <p>Do you need help? Contact <strong>${HELP_PHONE}</strong>.</p>
-        <button class="btn secondary" onclick="closeModal()">Close</button>
-      `);
-    };
+    document.getElementById("helpBtn").onclick = () => openModal(`<h3>Help</h3><p>Do you need help? Contact <strong>${HELP_PHONE}</strong>.</p><button class="btn secondary" onclick="closeModal()">Close</button>`);
 
-    // Role switch
     document.getElementById("roleToggleBtn").onclick = () => {
       const u = currentUser();
       if (!u) return;
       if (u.role === "writer") {
-        openModal(`
-          <h3>Switch Role</h3>
-          <p>Do you want to change back to a reader?</p>
-          <div style="display:flex; gap:8px;">
-            <button class="btn accent" id="confirmReader">Yes</button>
-            <button class="btn secondary" onclick="closeModal()">Cancel</button>
-          </div>
-        `);
-        document.getElementById("confirmReader").onclick = () => { u.role = "reader"; saveState(); closeModal(); renderAll(); };
+        openModal(`<h3>Switch Role</h3><p>Do you want to change back to a reader?</p><button class="btn accent" id="okR">Yes</button>`);
+        document.getElementById("okR").onclick = () => { u.role = "reader"; saveState(); closeModal(); renderAll(); };
       } else {
-        openModal(`
-          <h3>Switch Role</h3>
-          <p>Do you want to change back to a writer?</p>
-          <div style="display:flex; gap:8px;">
-            <button class="btn accent" id="confirmWriter">Yes</button>
-            <button class="btn secondary" onclick="closeModal()">Cancel</button>
-          </div>
-        `);
-        document.getElementById("confirmWriter").onclick = () => {
+        openModal(`<h3>Switch Role</h3><p>Do you want to change back to a writer?</p><button class="btn accent" id="okW">Yes</button>`);
+        document.getElementById("okW").onclick = () => {
           if (u.writerInfo) { u.role = "writer"; saveState(); closeModal(); renderAll(); checkWriterRewards(); }
           else openWriterForm(u.email, () => { closeModal(); renderAll(); });
         };
       }
     };
 
-    // Publish story modal
     document.getElementById("publishBtn").onclick = () => {
       let draft = { cover: "", title: "" };
       openModal(`
         <h3>Publish a Story</h3>
-        <div class="cover-drop" id="coverDrop">
-          <span style="font-size:2rem;">+</span>
-          <span>Add photo</span>
-        </div>
+        <div class="cover-drop" id="coverDrop"><span style="font-size:2rem;">+</span><span>Add photo</span></div>
         <input id="newStoryTitle" placeholder="Title name" />
         <button class="btn accent" id="enterStoryBtn" disabled>Enter</button>
       `);
-
       const drop = document.getElementById("coverDrop");
       const titleInput = document.getElementById("newStoryTitle");
       const enterBtn = document.getElementById("enterStoryBtn");
-      const syncEnter = () => { enterBtn.disabled = !(draft.cover && titleInput.value.trim()); };
-      titleInput.oninput = syncEnter;
+      const sync = () => { enterBtn.disabled = !(draft.cover && titleInput.value.trim()); };
+      titleInput.oninput = sync;
 
-      drop.onclick = () => {
-        openAiGeneratorModal(imgDataUrl => {
-          draft.cover = imgDataUrl;
-          drop.style.backgroundImage = `url(${imgDataUrl})`;
-          drop.innerHTML = "";
-          syncEnter();
-        });
-      };
+      drop.onclick = () => openAiGeneratorModal(url => {
+        draft.cover = url;
+        drop.style.backgroundImage = `url("${url}")`;
+        drop.innerHTML = "";
+        sync();
+      });
 
       enterBtn.onclick = () => {
-        state.draftStory = {
-          id: "s_" + Date.now(),
-          title: titleInput.value.trim(),
-          cover: draft.cover,
-          body: "",
-          font: "Arial"
-        };
+        state.draftStory = { id: "s_" + Date.now(), title: titleInput.value.trim(), cover: draft.cover, body: "", font: "Arial" };
         saveState();
         closeModal();
         document.getElementById("editorTitle").value = state.draftStory.title;
@@ -785,18 +743,19 @@
       const u = currentUser();
       const today = new Date().toDateString();
       if (u.aiDay !== today) { u.aiDay = today; u.aiUsedToday = 0; }
+      const unlimited = hasUnlimitedAi(u);
 
       openModal(`
         <h3>!nkly AI Image Studio</h3>
-        <p style="color:var(--muted); font-size:0.85rem;">Free limit: 2/day (Used today: ${u.aiUsedToday})</p>
+        <p style="color:var(--muted); font-size:0.85rem;">${unlimited ? `Unlimited AI (${u.aiPlan}) active` : `Free limit: 2/day (Used today: ${u.aiUsedToday})`}</p>
         <input id="aiPrompt" placeholder="Describe the picture you want..." />
         <button class="btn accent" id="genAiBtn">Generate</button>
-        <div id="aiStatus" style="margin:12px 0;"></div>
+        <div id="aiStatus" style="margin:10px 0;"></div>
         <div class="grid" id="aiGalleryModal"></div>
       `);
 
       const renderGallery = () => {
-        document.getElementById("aiGalleryModal").innerHTML = u.aiImages.map((src, i) => `
+        document.getElementById("aiGalleryModal").innerHTML = (u.aiImages || []).map((src, i) => `
           <div class="story-card" onclick="window.__pickAi(${i})">
             <img src="${src}" style="width:100%; height:110px; object-fit:cover; display:block;" />
           </div>
@@ -808,48 +767,47 @@
       document.getElementById("genAiBtn").onclick = () => {
         const prompt = document.getElementById("aiPrompt").value.trim();
         if (!prompt) return;
-        if (u.aiUsedToday >= 2) { alert("Daily free AI limit (2/day) reached. Upgrade in Packs!"); return; }
+        if (!unlimited && u.aiUsedToday >= 2) return alert("Daily free AI limit (2/day) reached.");
         document.getElementById("aiStatus").textContent = "In-app loading...";
         setTimeout(() => {
           const canvas = document.createElement("canvas");
-          canvas.width = 512; canvas.height = 512;
+          canvas.width = 320; canvas.height = 420;
           const ctx = canvas.getContext("2d");
-          const hue = (prompt.length * 37) % 360;
-          ctx.fillStyle = `hsl(${hue}, 65%, 22%)`;
-          ctx.fillRect(0, 0, 512, 512);
+          const hue = (prompt.length * 41) % 360;
+          ctx.fillStyle = `hsl(${hue}, 60%, 20%)`;
+          ctx.fillRect(0, 0, 320, 420);
           ctx.fillStyle = "#fff";
-          ctx.font = "bold 28px Arial";
-          ctx.fillText("!nkly AI", 36, 70);
-          ctx.font = "20px Arial";
-          ctx.fillText(prompt.slice(0, 36), 36, 260);
-          const url = canvas.toDataURL("image/png");
+          ctx.font = "bold 24px Arial";
+          ctx.fillText("!nkly AI", 24, 54);
+          ctx.font = "18px Arial";
+          ctx.fillText(prompt.slice(0, 28), 24, 210);
+          const url = canvas.toDataURL("image/jpeg", 0.72);
           u.aiUsedToday += 1;
-          u.aiHistory.push({ prompt, url });
-          u.aiImages.unshift(url);
+          u.aiImages = [url, ...(u.aiImages || []).slice(0, 5)];
           saveState();
-          document.getElementById("aiStatus").textContent = "Saved to chats & pictures!";
           renderGallery();
           if (onPickImage) { onPickImage(url); closeModal(); }
-        }, 400);
+        }, 300);
       };
     }
 
-    // Editor toolbar
     document.getElementById("fontToolBtn").onclick = () => {
       const u = currentUser();
       const unlocked = u?.unlockedFonts || ["Arial"];
       openModal(`
-        <h3>Fonts</h3>
+        <h3>Fonts (${FONTS.length} total)</h3>
         ${FONTS.map(f => {
           const ok = unlocked.includes(f);
+          const label = f.split(",")[0].replace(/'/g, "");
           return `<button class="btn ${ok ? "accent" : "secondary"}" style="width:100%; margin-bottom:8px; font-family:${f};"
-            onclick="${ok ? `setEditorFont('${f}')` : `openPaymentChat('Unlock Font: ${f} (₦400)', 0)`}">
-            ${f} ${ok ? "" : "🔒 (Unlock in Packs)"}
+            onclick="${ok ? `setEditorFont('${encodeURIComponent(f)}')` : `openPaymentChat('Unlock Font: ${label} (₦400)', 0)`}">
+            ${label} ${ok ? "" : "🔒 (₦400)"}
           </button>`;
         }).join("")}
       `);
     };
-    window.setEditorFont = f => {
+    window.setEditorFont = encoded => {
+      const f = decodeURIComponent(encoded);
       document.getElementById("editorBody").style.fontFamily = f;
       if (state.draftStory) state.draftStory.font = f;
       saveState();
@@ -860,21 +818,10 @@
     });
     document.getElementById("picsToolBtn").onclick = () => {
       const imgs = currentUser()?.aiImages || [];
-      openModal(`
-        <h3>Pictures</h3>
-        ${imgs.length ? imgs.map((src, i) => `
-          <div class="story-card" style="margin-bottom:10px;" onclick="insertPic(${i})">
-            <img src="${src}" style="width:100%; height:140px; object-fit:cover;" />
-          </div>
-        `).join("") : "<p>No AI pictures yet.</p>"}
-      `);
+      openModal(`<h3>Pictures</h3>${imgs.map((src, i) => `<img src="${src}" onclick="insertPic(${i})" style="width:100%; height:140px; object-fit:cover; border-radius:12px; margin-bottom:8px; cursor:pointer;" />`).join("") || "<p>No pictures yet.</p>"}`);
     };
-    window.insertPic = i => {
-      document.getElementById("editorBody").value += `\n[AI Picture #${i + 1}]\n`;
-      closeModal();
-    };
+    window.insertPic = i => { document.getElementById("editorBody").value += `\n[AI Picture #${i + 1}]\n`; closeModal(); };
 
-    // Save button -> Drafts or Publish
     document.getElementById("saveStoryBtn").onclick = () => {
       const u = currentUser();
       if (!u) return;
@@ -882,10 +829,10 @@
       const rawBody = document.getElementById("editorBody").value;
       const episodes = rawBody.split(/\n---\n/).map(x => x.trim()).filter(Boolean);
       const cover = state.draftStory?.cover || "";
+      const font = state.draftStory?.font || "Arial";
 
       openModal(`
         <h3>Save Story</h3>
-        <p>Save to drafts or publish so everyone can read?</p>
         <div style="display:flex; gap:10px;">
           <button class="btn secondary" id="saveDraftBtn">Save to Drafts</button>
           <button class="btn accent" id="publishNowBtn">Publish</button>
@@ -895,15 +842,10 @@
       const commit = status => {
         const story = {
           id: state.draftStory?.id || ("s_" + Date.now()),
-          title,
-          episodes: episodes.length ? episodes : [rawBody || "(Empty episode)"],
-          cover,
+          title, episodes: episodes.length ? episodes : [rawBody || "(Empty episode)"],
+          cover, font,
           author: u.writerInfo ? `${u.writerInfo.first} ${u.writerInfo.last}` : u.email,
-          authorEmail: u.email,
-          status,
-          views: 0,
-          rewardNotified: false,
-          rewardPaid: false
+          authorEmail: u.email, status, views: 0, rewardNotified: false
         };
         const idx = state.stories.findIndex(s => s.id === story.id);
         if (idx >= 0) state.stories[idx] = story;
@@ -918,82 +860,74 @@
     };
     document.getElementById("backFromEditor").onclick = () => goScreen("me");
 
-    // Story Reader with 5 free episodes + 7-coin unlock
     window.openStory = (id, epIndex = 0) => {
       const s = state.stories.find(x => x.id === id);
       if (!s) return;
       const u = currentUser();
       const episodes = s.episodes || [s.body || "(Empty)"];
 
-      // Count a view on Episode 1 open
       if (epIndex === 0) {
         s.views = (s.views || 0) + 1;
         if (s.views >= 5000 && !s.adminMilestoneSent) {
           s.adminMilestoneSent = true;
           pushAdminNote("milestone", `${s.author} has 5,000 views on "${s.title}" (Pay ₦1,000 at end of month)`, {
-            storyId: s.id,
-            author: s.author,
-            title: s.title,
-            amount: "₦1,000"
+            storyId: s.id, author: s.author, title: s.title, amount: "₦1,000"
           });
         }
         if (u && !u.readIds.includes(id)) u.readIds.push(id);
         saveState();
       }
 
-      // Check lock for episode 6+ (index >= 5)
       const isUnlocked = u?.unlockedStoryIds?.includes(id) || u?.email === s.authorEmail;
       if (epIndex >= FREE_EPISODES && !isUnlocked) {
         const balance = u?.coins || 0;
         const canAfford = balance >= UNLOCK_COST;
         openModal(`
           <h3>🔒 Episode ${epIndex + 1} Locked</h3>
-          <p>The first <strong>5 episodes</strong> are free. Unlock the rest of <strong>"${s.title}"</strong> for <strong>${UNLOCK_COST} coins</strong>.</p>
-          <p>Your Coin Balance: <strong>🪙 ${balance} coins</strong></p>
+          <p>First 5 episodes are free. Unlock for <strong>${UNLOCK_COST} coins</strong>. Balance: <strong>🪙 ${balance}</strong></p>
           ${!canAfford ? `<p style="color:var(--danger); font-weight:700;">Insufficient funds</p>` : ""}
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            ${canAfford
-              ? `<button class="btn accent" id="unlockNowBtn">Unlock for ${UNLOCK_COST} Coins</button>`
-              : `<button class="btn amber" onclick="closeModal(); goScreen('packs');">Buy Coins</button>`
-            }
+          <div style="display:flex; gap:8px;">
+            ${canAfford ? `<button class="btn accent" id="unlockBtn">Unlock</button>` : `<button class="btn amber" onclick="closeModal(); goScreen('packs');">Buy Coins</button>`}
             <button class="btn secondary" onclick="closeModal()">Close</button>
           </div>
         `);
-        const unlockBtn = document.getElementById("unlockNowBtn");
-        if (unlockBtn) {
-          unlockBtn.onclick = () => {
-            u.coins -= UNLOCK_COST;
-            u.unlockedStoryIds.push(id);
-            saveState();
-            renderAll();
-            openStory(id, epIndex);
-          };
-        }
+        const btn = document.getElementById("unlockBtn");
+        if (btn) btn.onclick = () => { u.coins -= UNLOCK_COST; u.unlockedStoryIds.push(id); saveState(); closeModal(); openStory(id, epIndex); };
         return;
       }
 
+      const active = document.querySelector(".screen.active");
+      if (active && active.id !== "screen-reader") lastScreenBeforeReader = active.id.replace("screen-", "");
+
+      document.querySelectorAll(".screen").forEach(sc => sc.classList.remove("active"));
+      document.getElementById("screen-reader").classList.add("active");
+
+      const coverEl = document.getElementById("readerCover");
+      if (s.cover) { coverEl.src = s.cover; coverEl.style.display = "block"; }
+      else { coverEl.style.display = "none"; }
+
+      document.getElementById("readerTitle").textContent = s.title;
+      document.getElementById("readerMeta").textContent = `By ${s.author} · Episode ${epIndex + 1} of ${episodes.length} · ${s.views || 0} views`;
+
+      const bodyEl = document.getElementById("readerBody");
+      bodyEl.style.fontFamily = s.font || "Arial";
+      bodyEl.textContent = episodes[epIndex];
+
       const hasNext = epIndex < episodes.length - 1;
-      openModal(`
-        <h3>${s.title}</h3>
-        <small style="color:var(--muted);">By ${s.author} · Episode ${epIndex + 1} of ${episodes.length} · ${s.views || 0} views</small>
-        <p style="white-space:pre-wrap; margin-top:14px; line-height:1.55;">${episodes[epIndex]}</p>
-        <div style="display:flex; gap:8px; justify-content:space-between; margin-top:16px;">
-          <button class="btn secondary" onclick="closeModal()">Close</button>
-          ${hasNext ? `<button class="btn accent" onclick="openStory('${id}', ${epIndex + 1})">Next Episode →</button>` : ""}
-        </div>
-      `);
-      renderAll();
+      document.getElementById("readerNav").innerHTML = `
+        ${epIndex > 0 ? `<button class="btn secondary" onclick="openStory('${id}', ${epIndex - 1})">← Previous</button>` : `<span></span>`}
+        ${hasNext ? `<button class="btn accent" onclick="openStory('${id}', ${epIndex + 1})">Next Episode →</button>` : `<span></span>`}
+      `;
+      window.scrollTo(0, 0);
+      renderHeader();
       checkWriterRewards();
     };
+    document.getElementById("closeReaderBtn").onclick = () => goScreen(lastScreenBeforeReader);
 
-    // Search
     document.getElementById("searchInput").oninput = renderSearch;
     function renderSearch() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
-      const matches = state.stories.filter(s =>
-        s.status === "published" &&
-        (s.title.toLowerCase().includes(q) || (s.author || "").toLowerCase().includes(q))
-      );
+      const matches = state.stories.filter(s => s.status === "published" && (s.title.toLowerCase().includes(q) || (s.author || "").toLowerCase().includes(q)));
       document.getElementById("searchResults").innerHTML = matches.map(storyCardHtml).join("");
     }
 
@@ -1001,13 +935,8 @@
       const count = (s.episodes || []).length;
       return `
         <div class="story-card" onclick="openStory('${s.id}', 0)">
-          <div class="story-cover" style="${s.cover ? `background-image:url(${s.cover});` : ""}">
-            ${s.cover ? "" : s.title}
-          </div>
-          <div class="story-body">
-            <strong>${s.title}</strong><br/>
-            <small style="color:var(--muted);">${s.author || "Writer"} · ${count} ep · ${s.views || 0} views</small>
-          </div>
+          <div class="story-cover" style="${s.cover ? `background-image:url('${s.cover}');` : ""}">${s.cover ? "" : s.title}</div>
+          <div class="story-body"><strong>${s.title}</strong><br/><small style="color:var(--muted);">${s.author || "Writer"} · ${count} ep · ${s.views || 0} views</small></div>
         </div>
       `;
     }
@@ -1019,9 +948,7 @@
       const list = isWriter ? WRITER_PACKS : READER_PACKS;
       document.getElementById("packsList").innerHTML = list.map(p => `
         <div class="pack-card" onclick="onPackClick('${p.id || ""}', '${p.name} — ${p.amount} (${p.price})', ${p.coins || 0})">
-          <strong>${p.name}</strong>
-          <div style="color:var(--muted); font-size:0.9rem; margin-top:4px;">${p.amount}</div>
-          <div class="pack-price">${p.price}</div>
+          <strong>${p.name}</strong><div style="color:var(--muted); font-size:0.9rem; margin-top:4px;">${p.amount}</div><div class="pack-price">${p.price}</div>
         </div>
       `).join("");
     }
@@ -1030,11 +957,11 @@
       if (id === "font") {
         openModal(`
           <h3>Unlock 1 Font (₦400)</h3>
-          <select id="fontPick">${FONTS.filter(f => f !== "Arial").map(f => `<option>${f}</option>`).join("")}</select>
+          <select id="fontPick">${FONTS.filter(f => f !== "Arial").map(f => `<option value="${encodeURIComponent(f)}">${f.split(",")[0].replace(/'/g, "")}</option>`).join("")}</select>
           <button class="btn accent" id="fontPayEnter">Enter</button>
         `);
         document.getElementById("fontPayEnter").onclick = () => {
-          const chosen = document.getElementById("fontPick").value;
+          const chosen = decodeURIComponent(document.getElementById("fontPick").value).split(",")[0].replace(/'/g, "");
           openPaymentChat(`Font "${chosen}" (₦400)`, 0);
         };
         return;
@@ -1042,46 +969,39 @@
       openPaymentChat(label, coins);
     };
 
-    function renderAll() {
+    function renderHeader() {
       const u = currentUser();
       document.getElementById("statusPill").textContent = u ? `${u.email} (${u.role || "no role"})` : "Guest";
       document.getElementById("coinPill").textContent = `🪙 ${u?.coins || 0}`;
+    }
 
+    function renderAll() {
+      renderHeader();
+      const u = currentUser();
       const published = state.stories.filter(s => s.status === "published");
-      document.getElementById("homeStories").innerHTML = published.map(storyCardHtml).join("");
+      document.getElementById("homeStories").innerHTML = published.map(storyCardHtml).join("") || "<p>No stories published yet.</p>";
       renderSearch();
       renderPacks();
 
       const authBox = document.getElementById("authBox");
       const profileBox = document.getElementById("profileBox");
-      if (!u) {
-        authBox.style.display = "block";
-        profileBox.style.display = "none";
-      } else {
-        authBox.style.display = "none";
-        profileBox.style.display = "block";
-        document.getElementById("profileName").textContent =
-          u.writerInfo ? `${u.writerInfo.first} ${u.writerInfo.last}` : u.email;
-        document.getElementById("profileMeta").textContent =
-          `Role: ${u.role || "reader"} · Phone: ${u.phone}`;
-        document.getElementById("profileCoinBalance").textContent = `🪙 ${u.coins || 0} coins`;
+      if (!u) { authBox.style.display = "block"; profileBox.style.display = "none"; return; }
+      authBox.style.display = "none";
+      profileBox.style.display = "block";
+      document.getElementById("profileName").textContent = u.writerInfo ? `${u.writerInfo.first} ${u.writerInfo.last}` : u.email;
+      document.getElementById("profileMeta").textContent = `Role: ${u.role || "reader"} · Phone: ${u.phone}`;
+      document.getElementById("profileCoinBalance").textContent = `🪙 ${u.coins || 0} coins`;
 
-        const isWriter = u.role === "writer";
-        document.getElementById("roleToggleBtn").textContent = isWriter
-          ? "Do you want to change back to a reader?"
-          : "Do you want to change back to a writer?";
-        document.getElementById("publishBtn").style.display = isWriter ? "inline-block" : "none";
-        document.getElementById("writerSections").style.display = isWriter ? "block" : "none";
+      const isWriter = u.role === "writer";
+      document.getElementById("roleToggleBtn").textContent = isWriter ? "Do you want to change back to a reader?" : "Do you want to change back to a writer?";
+      document.getElementById("publishBtn").style.display = isWriter ? "inline-block" : "none";
+      document.getElementById("writerSections").style.display = isWriter ? "block" : "none";
 
-        const readList = state.stories.filter(s => u.readIds.includes(s.id));
-        document.getElementById("readStories").innerHTML = readList.map(storyCardHtml).join("") || "<p>No stories read yet.</p>";
-
-        const mine = state.stories.filter(s => s.authorEmail === u.email);
-        document.getElementById("writtenPublished").innerHTML =
-          mine.filter(s => s.status === "published").map(storyCardHtml).join("") || "<p>None yet.</p>";
-        document.getElementById("writtenDrafts").innerHTML =
-          mine.filter(s => s.status === "draft").map(storyCardHtml).join("") || "<p>None yet.</p>";
-      }
+      const readList = state.stories.filter(s => u.readIds.includes(s.id));
+      document.getElementById("readStories").innerHTML = readList.map(storyCardHtml).join("") || "<p>No stories read yet.</p>";
+      const mine = state.stories.filter(s => s.authorEmail === u.email);
+      document.getElementById("writtenPublished").innerHTML = mine.filter(s => s.status === "published").map(storyCardHtml).join("") || "<p>None yet.</p>";
+      document.getElementById("writtenDrafts").innerHTML = mine.filter(s => s.status === "draft").map(storyCardHtml).join("") || "<p>None yet.</p>";
     }
   </script>
 </body>
