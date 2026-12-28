@@ -275,12 +275,13 @@
     } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
+      apiKey: "AIzaSyCgvhbmAiaB--HgoEsZ69G_5WCuzwtq-Kw",
+      authDomain: "inkly-prod-ae850.firebaseapp.com",
+      projectId: "inkly-prod-ae850",
+      storageBucket: "inkly-prod-ae850.firebasestorage.app",
+      messagingSenderId: "932316308759",
+      appId: "1:932316308759:web:dc23c981d714e591ac8352",
+      measurementId: "G-FD76DNBBF2"
     };
 
     const EXTRA_FONTS = [
@@ -305,8 +306,10 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-    const hasPlaceholderConfig = Object.values(firebaseConfig).some(v => !v || String(v).startsWith("YOUR_"));
-    let db = null;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
     let unsubs = [];
     let cache = { users: [], notes: [], messages: [], ledger: { revenueNaira: 0, payoutsNaira: 0 } };
 
@@ -327,74 +330,65 @@
       document.getElementById("adminBadge").textContent = email;
     }
 
-    if (hasPlaceholderConfig) {
+    gateBtnEl.onclick = async () => {
+      const email = normEmail(document.getElementById("gateEmail").value);
+      const pass = document.getElementById("gatePass").value;
+      gateErrorEl.textContent = "";
+      if (!email || !pass) {
+        gateErrorEl.textContent = "Enter both email and password.";
+        return;
+      }
       gateBtnEl.disabled = true;
-      showGate("Replace the placeholder firebaseConfig values in admin.html to enable sign-in.");
-    } else {
-      const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      db = getFirestore(app);
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        gateErrorEl.textContent = err?.message || "Sign-in failed.";
+      } finally {
+        gateBtnEl.disabled = false;
+      }
+    };
 
-      gateBtnEl.onclick = async () => {
-        const email = normEmail(document.getElementById("gateEmail").value);
-        const pass = document.getElementById("gatePass").value;
-        gateErrorEl.textContent = "";
-        if (!email || !pass) {
-          gateErrorEl.textContent = "Enter both email and password.";
-          return;
-        }
-        gateBtnEl.disabled = true;
-        try {
-          await signInWithEmailAndPassword(auth, email, pass);
-        } catch (err) {
-          gateErrorEl.textContent = err?.message || "Sign-in failed.";
-        } finally {
-          gateBtnEl.disabled = false;
-        }
-      };
+    document.getElementById("signOutBtn").onclick = async () => {
+      clearListeners();
+      await signOut(auth);
+    };
 
-      document.getElementById("signOutBtn").onclick = async () => {
-        clearListeners();
-        await signOut(auth);
-      };
-
-      onAuthStateChanged(auth, async user => {
-        if (!user) return showGate("");
-        try {
-          const userSnap = await getDoc(doc(db, "users", user.uid));
-          if (!userSnap.exists() || userSnap.data()?.role !== "admin") {
-            clearListeners();
-            await signOut(auth);
-            return showGate('Set users/' + user.uid + ' in Firestore with role: "admin".');
-          }
-          showPortal(user.email || user.uid);
-          startSubscriptions();
-        } catch (err) {
-          showGate(err?.message || "Unable to verify admin role.");
+    onAuthStateChanged(auth, async user => {
+      if (!user) return showGate("");
+      try {
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        if (!userSnap.exists() || userSnap.data()?.role !== "admin") {
+          clearListeners();
+          await signOut(auth);
+          return showGate('Set users/' + user.uid + ' in Firestore with role: "admin".');
         }
-      });
-    }
+        showPortal(user.email || user.uid);
+        startSubscriptions();
+      } catch (err) {
+        showGate(err?.message || "Unable to verify admin role.");
+      }
+    });
 
     function startSubscriptions() {
       clearListeners();
       unsubs.push(onSnapshot(collection(db, "users"), snap => {
         cache.users = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderStats();
-      }));
+      }, err => console.error("users snapshot:", err)));
       unsubs.push(onSnapshot(doc(db, "ledger", "summary"), snap => {
         const d = snap.exists() ? snap.data() : {};
         cache.ledger = { revenueNaira: d.revenueNaira || 0, payoutsNaira: d.payoutsNaira || 0 };
         renderStats();
-      }));
+      }, err => console.error("ledger snapshot:", err)));
       unsubs.push(onSnapshot(query(collection(db, "adminNotifications"), orderBy("createdAtMs", "desc")), snap => {
         cache.notes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderWriters();
         renderReaders();
-      }));
+      }, err => console.error("notes snapshot:", err)));
       unsubs.push(onSnapshot(query(collection(db, "messages"), orderBy("createdAtMs", "asc")), snap => {
         cache.messages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderMessages();
-      }));
+      }, err => console.error("messages snapshot:", err)));
     }
 
     function renderStats() {
@@ -481,25 +475,21 @@
     }
 
     window.deleteNote = async id => {
-      if (!db || !confirm("Delete this item from Admin?")) return;
-      await deleteDoc(doc(db, "adminNotifications", id));
+      if (confirm("Delete this item from Admin?")) await deleteDoc(doc(db, "adminNotifications", id));
     };
     window.deleteThread = async email => {
-      if (!db) return;
       const key = normEmail(email);
       if (!confirm("Delete all messages for " + key + "?")) return;
       const snap = await getDocs(query(collection(db, "messages"), where("userEmail", "==", key)));
       await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
     };
     window.markPaid = async id => {
-      if (!db) return;
       const n = cache.notes.find(x => x.id === id);
       if (!n || n.paid) return;
       await updateDoc(doc(db, "adminNotifications", id), { paid: true });
       await setDoc(doc(db, "ledger", "summary"), { payoutsNaira: increment(Number(n.details?.naira || 1000)) }, { merge: true });
     };
     window.approvePack = async id => {
-      if (!db) return;
       const n = cache.notes.find(x => x.id === id);
       if (!n || n.paid) return;
       const userDoc = await findUserDocByEmail(n.details?.email);
@@ -511,7 +501,6 @@
       await updateDoc(doc(db, "adminNotifications", id), { paid: true });
     };
     window.sendReply = async (email, safeId) => {
-      if (!db) return;
       const input = document.getElementById("reply-" + safeId);
       const text = input.value.trim();
       if (!text) return;
@@ -527,7 +516,6 @@
       input.value = "";
     };
     window.grantPack = async (email, safeId) => {
-      if (!db) return;
       const key = normEmail(email);
       const val = document.getElementById("grant-" + safeId).value;
       const userDoc = await findUserDocByEmail(key);
