@@ -165,7 +165,7 @@
       background-position: center;
     }
     .story-body { padding: 12px; }
-    .story-actions { padding: 0 12px 12px; display: flex; justify-content: flex-end; gap: 6px; }
+    .story-actions { padding: 0 12px 12px; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 
     .pack-grid {
       display: grid;
@@ -204,6 +204,24 @@
       flex-wrap: wrap;
     }
     .menu-box.open { display: flex; }
+
+    .ep-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .ep-chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ep-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
 
     .editor-layout { display: grid; grid-template-columns: 1fr 140px; gap: 16px; align-items: start; }
     .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -415,7 +433,7 @@
         <div id="writerSections" style="display:none; margin-top:20px;">
           <h3>Published Stories</h3>
           <div class="grid" id="writtenPublished"></div>
-          <h3 style="margin-top:16px;">Drafts</h3>
+          <h3 style="margin-top:16px;">Drafts (Tap to Continue Writing)</h3>
           <div class="grid" id="writtenDrafts"></div>
         </div>
       </div>
@@ -425,13 +443,15 @@
       <button class="btn secondary" id="backFromEditor" style="margin-bottom:12px;">← Back to Profile</button>
       <input id="editorTitle" placeholder="Story title" style="font-size:1.2rem; font-weight:700;" />
 
+      <div class="ep-bar" id="episodeBar"></div>
+
       <div class="toolbar">
         <button class="tool-btn" id="fontToolBtn"><span>🌀</span><span>Font</span></button>
         <button class="tool-btn" id="picsToolBtn"><span>🖼️</span><span>Import Photos</span></button>
       </div>
 
       <div class="editor-layout">
-        <textarea class="story-area" id="editorBody" placeholder="Write episodes here. Put --- on a new line to start the next episode!"></textarea>
+        <textarea class="story-area" id="editorBody" placeholder="Write this episode here..."></textarea>
         <button class="save-side" id="saveStoryBtn">SAVE</button>
       </div>
     </section>
@@ -512,6 +532,10 @@
     let lastScreenBeforeReader = "home";
     let pendingPhotoCallback = null;
     const sessionViewedIds = new Set();
+
+    // Multi-episode editor state
+    let editorEpisodes = [""];
+    let activeEpIdx = 0;
 
     function normEmail(e) { return (e || "").trim().toLowerCase(); }
     function loadState() {
@@ -755,6 +779,49 @@
       }
     };
 
+    function loadStoryIntoEditor(story) {
+      state.draftStory = {
+        id: story.id,
+        title: story.title,
+        cover: story.cover || "",
+        font: story.font || "Arial",
+        status: story.status || "draft"
+      };
+      editorEpisodes = Array.isArray(story.episodes) && story.episodes.length ? [...story.episodes] : [""];
+      activeEpIdx = 0;
+      document.getElementById("editorTitle").value = story.title || "";
+      document.getElementById("editorBody").value = editorEpisodes[0] || "";
+      document.getElementById("editorBody").style.fontFamily = story.font || "Arial";
+      renderEpisodeBar();
+      saveState();
+      goScreen("editor");
+    }
+
+    window.editDraft = id => {
+      const s = state.stories.find(x => x.id === id);
+      if (s) loadStoryIntoEditor(s);
+    };
+
+    function renderEpisodeBar() {
+      const bar = document.getElementById("episodeBar");
+      bar.innerHTML = editorEpisodes.map((_, i) => `
+        <button type="button" class="ep-chip ${i === activeEpIdx ? "active" : ""}" onclick="switchEpisode(${i})">Episode ${i + 1}</button>
+      `).join("") + `<button type="button" class="btn accent sm" id="addEpBtn">+ Episode ${editorEpisodes.length + 1}</button>`;
+      document.getElementById("addEpBtn").onclick = () => {
+        editorEpisodes[activeEpIdx] = document.getElementById("editorBody").value;
+        editorEpisodes.push("");
+        activeEpIdx = editorEpisodes.length - 1;
+        document.getElementById("editorBody").value = "";
+        renderEpisodeBar();
+      };
+    }
+    window.switchEpisode = idx => {
+      editorEpisodes[activeEpIdx] = document.getElementById("editorBody").value;
+      activeEpIdx = idx;
+      document.getElementById("editorBody").value = editorEpisodes[idx] || "";
+      renderEpisodeBar();
+    };
+
     document.getElementById("publishBtn").onclick = () => {
       let draft = { cover: "", title: "" };
       openModal(`
@@ -777,13 +844,15 @@
       });
 
       enterBtn.onclick = () => {
-        state.draftStory = { id: "s_" + Date.now(), title: titleInput.value.trim(), cover: draft.cover, body: "", font: "Arial" };
-        saveState();
         closeModal();
-        document.getElementById("editorTitle").value = state.draftStory.title;
-        document.getElementById("editorBody").value = "";
-        document.getElementById("editorBody").style.fontFamily = "Arial";
-        goScreen("editor");
+        loadStoryIntoEditor({
+          id: "s_" + Date.now(),
+          title: titleInput.value.trim(),
+          cover: draft.cover,
+          episodes: [""],
+          font: "Arial",
+          status: "draft"
+        });
       };
     };
 
@@ -831,14 +900,14 @@
     document.getElementById("saveStoryBtn").onclick = () => {
       const u = currentUser();
       if (!u) return;
+      editorEpisodes[activeEpIdx] = document.getElementById("editorBody").value;
       const title = document.getElementById("editorTitle").value.trim() || "Untitled";
-      const rawBody = document.getElementById("editorBody").value;
-      const episodes = rawBody.split(/\n---\n/).map(x => x.trim()).filter(Boolean);
+      const cleanedEpisodes = editorEpisodes.map(ep => ep.trim()).filter(Boolean);
       const cover = state.draftStory?.cover || "";
       const font = state.draftStory?.font || "Arial";
 
       openModal(`
-        <h3>Save Story</h3>
+        <h3>Save Story (${cleanedEpisodes.length || 1} episode${(cleanedEpisodes.length || 1) === 1 ? "" : "s"})</h3>
         <div style="display:flex; gap:10px;">
           <button class="btn secondary" id="saveDraftBtn">Save to Drafts</button>
           <button class="btn accent" id="publishNowBtn">Publish</button>
@@ -849,10 +918,12 @@
         const existing = state.stories.find(s => s.id === state.draftStory?.id);
         const story = {
           id: state.draftStory?.id || ("s_" + Date.now()),
-          title, episodes: episodes.length ? episodes : [rawBody || "(Empty episode)"],
+          title,
+          episodes: cleanedEpisodes.length ? cleanedEpisodes : ["(Empty episode)"],
           cover, font,
           author: u.writerInfo ? `${u.writerInfo.first} ${u.writerInfo.last}` : u.email,
-          authorEmail: u.email, status,
+          authorEmail: u.email,
+          status,
           views: existing?.views || 0,
           featured: Boolean(existing?.featured),
           rewardNotified: Boolean(existing?.rewardNotified),
@@ -888,14 +959,19 @@
       const episodes = s.episodes || [s.body || "(Empty)"];
 
       if (epIndex === 0) {
-        const viewedList = u ? (u.viewedStoryIds = u.viewedStoryIds || []) : null;
-        const alreadyViewed = u ? viewedList.includes(id) : sessionViewedIds.has(id);
-        if (!alreadyViewed) {
-          s.views = (s.views || 0) + 1;
-          if (u) viewedList.push(id);
-          else sessionViewedIds.add(id);
+        const isAuthor = u && normEmail(u.email) === normEmail(s.authorEmail);
+        if (!isAuthor) {
+          const viewedSet = u ? new Set([...(u.viewedStoryIds || []), ...(u.readIds || [])]) : sessionViewedIds;
+          if (!viewedSet.has(id)) {
+            s.views = (s.views || 0) + 1;
+            if (u) {
+              u.viewedStoryIds = Array.from(new Set([...(u.viewedStoryIds || []), id]));
+            } else {
+              sessionViewedIds.add(id);
+            }
+          }
         }
-        if (s.views >= VIEW_MILESTONE && !s.adminMilestoneSent) {
+        if ((s.views || 0) >= VIEW_MILESTONE && !s.adminMilestoneSent) {
           s.adminMilestoneSent = true;
           pushAdminNote("milestone", `${s.author} has 10,000 views on "${s.title}" (Pay ₦1,000 at end of month)`, {
             storyId: s.id, author: s.author, title: s.title, amount: "₦1,000", naira: 1000
@@ -955,19 +1031,26 @@
     function renderSearch() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const matches = state.stories.filter(s => s.status === "published" && (s.title.toLowerCase().includes(q) || (s.author || "").toLowerCase().includes(q)));
-      document.getElementById("searchResults").innerHTML = matches.map(s => storyCardHtml(s, false)).join("");
+      document.getElementById("searchResults").innerHTML = matches.map(s => storyCardHtml(s, { allowDelete: false, isDraft: false })).join("");
     }
 
-    function storyCardHtml(s, allowDelete = false) {
+    function storyCardHtml(s, opts = {}) {
+      const { allowDelete = false, isDraft = false } = opts;
       const count = (s.episodes || []).length;
       const badge = s.featured ? "⭐ Featured · " : "";
+      const clickAction = isDraft ? `editDraft('${s.id}')` : `openStory('${s.id}', 0)`;
       return `
         <div class="story-card">
-          <div class="story-click" onclick="openStory('${s.id}', 0)">
+          <div class="story-click" onclick="${clickAction}">
             <div class="story-cover" style="${s.cover ? `background-image:url('${s.cover}');` : ""}">${s.cover ? "" : s.title}</div>
             <div class="story-body"><strong>${s.title}</strong><br/><small style="color:var(--muted);">${badge}${s.author || "Writer"} · ${count} ep · ${s.views || 0} views</small></div>
           </div>
-          ${allowDelete ? `<div class="story-actions"><button class="btn danger sm" onclick="deleteStory('${s.id}')">Delete</button></div>` : ""}
+          ${(isDraft || allowDelete) ? `
+            <div class="story-actions">
+              ${isDraft ? `<button class="btn accent sm" onclick="editDraft('${s.id}')">Continue</button>` : ""}
+              ${allowDelete ? `<button class="btn danger sm" onclick="deleteStory('${s.id}')">Delete</button>` : ""}
+            </div>
+          ` : ""}
         </div>
       `;
     }
@@ -1012,7 +1095,7 @@
       const published = state.stories
         .filter(s => s.status === "published")
         .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
-      document.getElementById("homeStories").innerHTML = published.map(s => storyCardHtml(s, false)).join("") || "<p>No stories published yet.</p>";
+      document.getElementById("homeStories").innerHTML = published.map(s => storyCardHtml(s, { allowDelete: false, isDraft: false })).join("") || "<p>No stories published yet.</p>";
       renderSearch();
       renderPacks();
 
@@ -1031,10 +1114,10 @@
       document.getElementById("writerSections").style.display = isWriter ? "block" : "none";
 
       const readList = state.stories.filter(s => u.readIds.includes(s.id));
-      document.getElementById("readStories").innerHTML = readList.map(s => storyCardHtml(s, false)).join("") || "<p>No stories read yet.</p>";
+      document.getElementById("readStories").innerHTML = readList.map(s => storyCardHtml(s, { allowDelete: false, isDraft: false })).join("") || "<p>No stories read yet.</p>";
       const mine = state.stories.filter(s => s.authorEmail === u.email);
-      document.getElementById("writtenPublished").innerHTML = mine.filter(s => s.status === "published").map(s => storyCardHtml(s, true)).join("") || "<p>None yet.</p>";
-      document.getElementById("writtenDrafts").innerHTML = mine.filter(s => s.status === "draft").map(s => storyCardHtml(s, true)).join("") || "<p>None yet.</p>";
+      document.getElementById("writtenPublished").innerHTML = mine.filter(s => s.status === "published").map(s => storyCardHtml(s, { allowDelete: true, isDraft: false })).join("") || "<p>None yet.</p>";
+      document.getElementById("writtenDrafts").innerHTML = mine.filter(s => s.status === "draft").map(s => storyCardHtml(s, { allowDelete: true, isDraft: true })).join("") || "<p>None yet.</p>";
     }
   </script>
 </body>
