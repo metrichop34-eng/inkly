@@ -64,6 +64,8 @@
     .btn.secondary { background: #eceae4; color: var(--ink); }
     .btn.accent { background: var(--accent); color: #fff; }
     .btn.amber { background: var(--amber); color: #111; }
+    .btn.danger { background: var(--danger); color: #fff; }
+    .btn.sm { padding: 6px 12px; font-size: 0.78rem; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     #app { display: none; padding-bottom: 88px; max-width: 960px; margin: 0 auto; }
@@ -145,8 +147,10 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
-      cursor: pointer;
+      display: flex;
+      flex-direction: column;
     }
+    .story-click { cursor: pointer; flex: 1; }
     .story-cover {
       height: 150px;
       background: #141418;
@@ -161,6 +165,7 @@
       background-position: center;
     }
     .story-body { padding: 12px; }
+    .story-actions { padding: 0 12px 12px; display: flex; justify-content: flex-end; gap: 6px; }
 
     .pack-grid {
       display: grid;
@@ -450,6 +455,7 @@
     const STORAGE_KEY = "inkly_state_v3";
     const FREE_EPISODES = 5;
     const UNLOCK_COST = 7;
+    const VIEW_MILESTONE = 10000;
 
     const READER_PACKS = [
       { name: "Starter Coins", coins: 5, amount: "5 Coins", price: "₦500", naira: 500 },
@@ -468,7 +474,11 @@
     ];
 
     const WRITER_PACKS = [
-      { id: "font", name: "Unlock 1 Font", amount: "1 Font", price: "₦400", naira: 400 }
+      { id: "font", name: "Unlock 1 Font", amount: "1 Font", price: "₦400", naira: 400 },
+      { id: "font_bundle", name: "Font Bundle", amount: "All 13 Extra Fonts", price: "₦1,500", naira: 1500 },
+      { id: "photo_vault", name: "Photo Vault +", amount: "Up to 50 Photos", price: "₦2,000", naira: 2000 },
+      { id: "spotlight", name: "Featured Spotlight", amount: "Pin Story on Home", price: "₦2,000", naira: 2000 },
+      { id: "drafts_pro", name: "Drafts Pro", amount: "Writer Badge + Priority", price: "₦1,200", naira: 1200 }
     ];
 
     const FONTS = [
@@ -501,6 +511,7 @@
     let state = loadState();
     let lastScreenBeforeReader = "home";
     let pendingPhotoCallback = null;
+    const sessionViewedIds = new Set();
 
     function normEmail(e) { return (e || "").trim().toLowerCase(); }
     function loadState() {
@@ -519,7 +530,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
-        alert("Storage full: choose a smaller photo or remove old drafts.");
+        alert("Storage full: choose a smaller photo or delete old stories/drafts.");
       }
     }
     function currentUser() {
@@ -537,14 +548,14 @@
     function checkWriterRewards() {
       const u = currentUser();
       if (!u || u.role !== "writer") return;
-      const won = state.stories.find(s => s.authorEmail === u.email && s.views >= 5000 && !s.rewardNotified);
+      const won = state.stories.find(s => s.authorEmail === u.email && (s.views || 0) >= VIEW_MILESTONE && !s.rewardNotified);
       if (won) {
         won.rewardNotified = true;
         saveState();
         openModal(`
           <h3>🎉 Congratulations!</h3>
-          <p>Congratulations! You have won <strong>₦1,000</strong> for achieving <strong>5,000 views</strong> on <strong>"${won.title}"</strong>.</p>
-          <p style="color:var(--muted); font-size:0.9rem;">Payment will be sent at the end of the month.</p>
+          <p>You have won <strong>₦1,000</strong> for reaching <strong>10,000 views</strong> on <strong>"${won.title}"</strong>.</p>
+          <p style="color:var(--muted); font-size:0.9rem;">Payment is sent at the end of every month.</p>
           <button class="btn accent" onclick="closeModal()">Awesome!</button>
         `);
       }
@@ -574,7 +585,8 @@
 
           const u = currentUser();
           if (u) {
-            u.importedPhotos = [compactUrl, ...(u.importedPhotos || []).slice(0, 11)];
+            const limit = u.photoVaultPlus ? 50 : 12;
+            u.importedPhotos = [compactUrl, ...(u.importedPhotos || []).slice(0, limit - 1)];
             saveState();
           }
           const cb = pendingPhotoCallback;
@@ -679,8 +691,8 @@
       if (!state.accounts[email]) {
         state.accounts[email] = {
           email, phone, role: null, writerInfo: null, coins: 0,
-          readIds: [], unlockedStoryIds: [], unlockedFonts: ["Arial"],
-          importedPhotos: []
+          readIds: [], viewedStoryIds: [], unlockedStoryIds: [], unlockedFonts: ["Arial"],
+          importedPhotos: [], photoVaultPlus: false, draftsPro: false
         };
       }
       state.currentEmail = email;
@@ -834,12 +846,17 @@
       `);
 
       const commit = status => {
+        const existing = state.stories.find(s => s.id === state.draftStory?.id);
         const story = {
           id: state.draftStory?.id || ("s_" + Date.now()),
           title, episodes: episodes.length ? episodes : [rawBody || "(Empty episode)"],
           cover, font,
           author: u.writerInfo ? `${u.writerInfo.first} ${u.writerInfo.last}` : u.email,
-          authorEmail: u.email, status, views: 0, rewardNotified: false
+          authorEmail: u.email, status,
+          views: existing?.views || 0,
+          featured: Boolean(existing?.featured),
+          rewardNotified: Boolean(existing?.rewardNotified),
+          adminMilestoneSent: Boolean(existing?.adminMilestoneSent)
         };
         const idx = state.stories.findIndex(s => s.id === story.id);
         if (idx >= 0) state.stories[idx] = story;
@@ -854,6 +871,16 @@
     };
     document.getElementById("backFromEditor").onclick = () => goScreen("me");
 
+    window.deleteStory = id => {
+      const u = currentUser();
+      const s = state.stories.find(x => x.id === id);
+      if (!u || !s || s.authorEmail !== u.email) return;
+      if (!confirm(`Delete "${s.title}"? This cannot be undone.`)) return;
+      state.stories = state.stories.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+    };
+
     window.openStory = (id, epIndex = 0) => {
       const s = state.stories.find(x => x.id === id);
       if (!s) return;
@@ -861,10 +888,16 @@
       const episodes = s.episodes || [s.body || "(Empty)"];
 
       if (epIndex === 0) {
-        s.views = (s.views || 0) + 1;
-        if (s.views >= 5000 && !s.adminMilestoneSent) {
+        const viewedList = u ? (u.viewedStoryIds = u.viewedStoryIds || []) : null;
+        const alreadyViewed = u ? viewedList.includes(id) : sessionViewedIds.has(id);
+        if (!alreadyViewed) {
+          s.views = (s.views || 0) + 1;
+          if (u) viewedList.push(id);
+          else sessionViewedIds.add(id);
+        }
+        if (s.views >= VIEW_MILESTONE && !s.adminMilestoneSent) {
           s.adminMilestoneSent = true;
-          pushAdminNote("milestone", `${s.author} has 5,000 views on "${s.title}" (Pay ₦1,000 at end of month)`, {
+          pushAdminNote("milestone", `${s.author} has 10,000 views on "${s.title}" (Pay ₦1,000 at end of month)`, {
             storyId: s.id, author: s.author, title: s.title, amount: "₦1,000", naira: 1000
           });
         }
@@ -922,15 +955,19 @@
     function renderSearch() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const matches = state.stories.filter(s => s.status === "published" && (s.title.toLowerCase().includes(q) || (s.author || "").toLowerCase().includes(q)));
-      document.getElementById("searchResults").innerHTML = matches.map(storyCardHtml).join("");
+      document.getElementById("searchResults").innerHTML = matches.map(s => storyCardHtml(s, false)).join("");
     }
 
-    function storyCardHtml(s) {
+    function storyCardHtml(s, allowDelete = false) {
       const count = (s.episodes || []).length;
+      const badge = s.featured ? "⭐ Featured · " : "";
       return `
-        <div class="story-card" onclick="openStory('${s.id}', 0)">
-          <div class="story-cover" style="${s.cover ? `background-image:url('${s.cover}');` : ""}">${s.cover ? "" : s.title}</div>
-          <div class="story-body"><strong>${s.title}</strong><br/><small style="color:var(--muted);">${s.author || "Writer"} · ${count} ep · ${s.views || 0} views</small></div>
+        <div class="story-card">
+          <div class="story-click" onclick="openStory('${s.id}', 0)">
+            <div class="story-cover" style="${s.cover ? `background-image:url('${s.cover}');` : ""}">${s.cover ? "" : s.title}</div>
+            <div class="story-body"><strong>${s.title}</strong><br/><small style="color:var(--muted);">${badge}${s.author || "Writer"} · ${count} ep · ${s.views || 0} views</small></div>
+          </div>
+          ${allowDelete ? `<div class="story-actions"><button class="btn danger sm" onclick="deleteStory('${s.id}')">Delete</button></div>` : ""}
         </div>
       `;
     }
@@ -972,8 +1009,10 @@
     function renderAll() {
       renderHeader();
       const u = currentUser();
-      const published = state.stories.filter(s => s.status === "published");
-      document.getElementById("homeStories").innerHTML = published.map(storyCardHtml).join("") || "<p>No stories published yet.</p>";
+      const published = state.stories
+        .filter(s => s.status === "published")
+        .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+      document.getElementById("homeStories").innerHTML = published.map(s => storyCardHtml(s, false)).join("") || "<p>No stories published yet.</p>";
       renderSearch();
       renderPacks();
 
@@ -992,10 +1031,10 @@
       document.getElementById("writerSections").style.display = isWriter ? "block" : "none";
 
       const readList = state.stories.filter(s => u.readIds.includes(s.id));
-      document.getElementById("readStories").innerHTML = readList.map(storyCardHtml).join("") || "<p>No stories read yet.</p>";
+      document.getElementById("readStories").innerHTML = readList.map(s => storyCardHtml(s, false)).join("") || "<p>No stories read yet.</p>";
       const mine = state.stories.filter(s => s.authorEmail === u.email);
-      document.getElementById("writtenPublished").innerHTML = mine.filter(s => s.status === "published").map(storyCardHtml).join("") || "<p>None yet.</p>";
-      document.getElementById("writtenDrafts").innerHTML = mine.filter(s => s.status === "draft").map(storyCardHtml).join("") || "<p>None yet.</p>";
+      document.getElementById("writtenPublished").innerHTML = mine.filter(s => s.status === "published").map(s => storyCardHtml(s, true)).join("") || "<p>None yet.</p>";
+      document.getElementById("writtenDrafts").innerHTML = mine.filter(s => s.status === "draft").map(s => storyCardHtml(s, true)).join("") || "<p>None yet.</p>";
     }
   </script>
 </body>
