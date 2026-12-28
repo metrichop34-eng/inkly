@@ -13,6 +13,7 @@
       --accent: #5b4bfe;
       --green: #16a34a;
       --amber: #f59e0b;
+      --danger: #dc2626;
       --border: #e2dfd7;
     }
     * { box-sizing: border-box; }
@@ -22,6 +23,29 @@
       background: var(--bg);
       color: var(--ink);
     }
+    #gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .gate-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .gate-card input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    #portal { display: none; }
     header {
       background: #111;
       color: #fff;
@@ -39,6 +63,22 @@
       background: #26262b;
       color: #e5e2dc;
     }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 14px 20px;
+      background: #eceae4;
+      border-bottom: 1px solid var(--border);
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 1.35rem; font-weight: 900; margin-top: 4px; }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -68,7 +108,7 @@
       min-width: 100%;
       scroll-snap-align: start;
       padding: 20px;
-      min-height: calc(100vh - 120px);
+      min-height: calc(100vh - 210px);
     }
     .card {
       background: var(--card);
@@ -80,6 +120,7 @@
     .card.milestone { border-left: 5px solid var(--amber); background: #fffdf5; }
     .card.writer { border-left: 5px solid var(--accent); }
     .card.reader { border-left: 5px solid var(--green); }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .btn {
       border: 0;
       border-radius: 999px;
@@ -92,6 +133,8 @@
     }
     .btn.secondary { background: #eceae4; color: var(--ink); }
     .btn.green { background: var(--green); color: #fff; }
+    .btn.danger { background: var(--danger); color: #fff; }
+    .btn.sm { padding: 6px 12px; font-size: 0.8rem; margin-top: 0; }
     .chat-thread {
       background: #f6f5f2;
       border-radius: 14px;
@@ -116,55 +159,117 @@
       background: #fff;
     }
     small { color: var(--muted); }
+    @media (max-width: 640px) { .stats-bar { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
 
-  <header>
-    <div style="display:flex; align-items:center; gap:10px;">
-      <strong>!nkly Admin</strong>
-      <span class="badge">Local Mode (inkly_state_v3)</span>
+  <div id="gate">
+    <div class="gate-card">
+      <h2 style="margin-top:0;">!nkly Admin Sign In</h2>
+      <p style="color:var(--muted); font-size:0.88rem;">Browser gate only — move to Firebase Auth + Rules before public launch.</p>
+      <input id="gateEmail" type="email" placeholder="Admin email" />
+      <input id="gatePass" type="password" placeholder="Admin password" />
+      <button class="btn" style="width:100%;" id="gateBtn">Unlock Portal</button>
     </div>
-    <a href="index.html" style="color:#fff; text-decoration:none; font-size:0.9rem;">← Open App</a>
-  </header>
-
-  <div class="tabs">
-    <button class="active" onclick="goPage(0)" id="tab-0">Writers</button>
-    <button onclick="goPage(1)" id="tab-1">Readers</button>
-    <button onclick="goPage(2)" id="tab-2">Text</button>
   </div>
 
-  <div class="pager" id="pager">
-    <section class="page">
-      <h2>Writers & 5,000-View Milestones</h2>
-      <div id="writersList"></div>
-    </section>
+  <div id="portal">
+    <header>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <strong>!nkly Admin</strong>
+        <span class="badge">Local Mode (inkly_state_v3)</span>
+      </div>
+      <button class="btn secondary" style="margin-top:0;" id="lockBtn">Lock</button>
+    </header>
 
-    <section class="page">
-      <h2>Reader Pack Notifications</h2>
-      <div id="readersList"></div>
-    </section>
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">TOTAL WRITERS</div>
+        <div class="stat-val" id="statWriters">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">TOTAL READERS</div>
+        <div class="stat-val" id="statReaders">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">MONEY MADE (NET)</div>
+        <div class="stat-val" id="statMoney">₦0</div>
+      </div>
+    </div>
 
-    <section class="page">
-      <h2>In-App Payment Messages & Grants</h2>
-      <div id="messagesList"></div>
-    </section>
+    <div class="tabs">
+      <button class="active" onclick="goPage(0)" id="tab-0">Writers</button>
+      <button onclick="goPage(1)" id="tab-1">Readers</button>
+      <button onclick="goPage(2)" id="tab-2">Text</button>
+    </div>
+
+    <div class="pager" id="pager">
+      <section class="page">
+        <h2>Writers & 5,000-View Milestones</h2>
+        <div id="writersList"></div>
+      </section>
+
+      <section class="page">
+        <h2>Reader Pack Notifications</h2>
+        <div id="readersList"></div>
+      </section>
+
+      <section class="page">
+        <h2>In-App Payment Messages & Grants</h2>
+        <div id="messagesList"></div>
+      </section>
+    </div>
   </div>
 
   <script>
     const STORAGE_KEY = "inkly_state_v3";
+    const SESSION_KEY = "inkly_admin_unlocked_v1";
+    const ADMIN_EMAIL = "admin@inkly.local";
+    const ADMIN_PASS_SHA256 = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918";
+
+    const COIN_NAIRA_MAP = {
+      5: 500, 10: 1000, 15: 1200, 25: 1500, 40: 2000, 60: 2500,
+      100: 3000, 200: 3500, 500: 4000, 1000: 4300, 2500: 4600,
+      5000: 4900, 6000: 6000
+    };
+
     const normEmail = e => (e || "").trim().toLowerCase();
 
+    async function sha256Hex(text) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function setUnlocked(ok) {
+      if (ok) sessionStorage.setItem(SESSION_KEY, "1");
+      else sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById("gate").style.display = ok ? "none" : "flex";
+      document.getElementById("portal").style.display = ok ? "block" : "none";
+      if (ok) renderAdmin();
+    }
+
+    document.getElementById("gateBtn").onclick = async () => {
+      const email = normEmail(document.getElementById("gateEmail").value);
+      const pass = document.getElementById("gatePass").value;
+      const hash = await sha256Hex(pass);
+      if (email === normEmail(ADMIN_EMAIL) && hash === ADMIN_PASS_SHA256) setUnlocked(true);
+      else alert("Invalid admin credentials.");
+    };
+    document.getElementById("lockBtn").onclick = () => setUnlocked(false);
+
     function loadState() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-      catch { return {}; }
+      try {
+        const st = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        st.ledger = { revenueNaira: 0, payoutsNaira: 0, ...(st.ledger || {}) };
+        return st;
+      } catch {
+        return { ledger: { revenueNaira: 0, payoutsNaira: 0 } };
+      }
     }
     function saveState(st) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
-      } catch {
-        alert("Could not save to localStorage (storage full).");
-      }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); }
+      catch { alert("Could not save to localStorage (storage full)."); }
     }
 
     const pager = document.getElementById("pager");
@@ -177,8 +282,20 @@
       [0, 1, 2].forEach(i => document.getElementById("tab-" + i).classList.toggle("active", i === idx));
     });
 
+    function renderStats(st) {
+      const accts = Object.values(st.accounts || {});
+      const writers = accts.filter(a => a.role === "writer").length;
+      const readers = accts.filter(a => a.role !== "writer").length;
+      const net = (st.ledger?.revenueNaira || 0) - (st.ledger?.payoutsNaira || 0);
+      document.getElementById("statWriters").textContent = writers;
+      document.getElementById("statReaders").textContent = readers;
+      document.getElementById("statMoney").textContent = `₦${net.toLocaleString()}`;
+    }
+
     function renderAdmin() {
       const st = loadState();
+      renderStats(st);
+
       const notes = Array.isArray(st.adminNotifications) ? st.adminNotifications : [];
       const msgs = Array.isArray(st.messages) ? st.messages : [];
       const accounts = st.accounts && typeof st.accounts === "object" ? st.accounts : {};
@@ -189,7 +306,10 @@
             if (n.type === "milestone") {
               return `
                 <div class="card milestone">
-                  <strong>🎉 ${n.text}</strong><br/>
+                  <div class="card-head">
+                    <strong>🎉 ${n.text}</strong>
+                    <button class="btn danger sm" onclick="deleteNote('${n.id}')">Delete</button>
+                  </div>
                   <small>${n.createdAt || ""}</small><br/>
                   <button class="btn ${n.paid ? "secondary" : "green"}" onclick="markPaid('${n.id}')">
                     ${n.paid ? "Paid ✓" : "Mark ₦1,000 Paid (End of Month)"}
@@ -200,7 +320,10 @@
             const d = n.details || {};
             return `
               <div class="card writer">
-                <strong>✍️ ${n.text}</strong><br/>
+                <div class="card-head">
+                  <strong>✍️ ${n.text}</strong>
+                  <button class="btn danger sm" onclick="deleteNote('${n.id}')">Delete</button>
+                </div>
                 <small>${n.createdAt || ""}</small>
                 <div style="margin-top:8px; font-size:0.92rem; line-height:1.5;">
                   Name: <strong>${d.first || ""} ${d.last || ""}</strong><br/>
@@ -215,7 +338,10 @@
       document.getElementById("readersList").innerHTML = readerNotes.length
         ? readerNotes.map(n => `
             <div class="card reader">
-              <strong>🎁 ${n.text}</strong><br/>
+              <div class="card-head">
+                <strong>🎁 ${n.text}</strong>
+                <button class="btn danger sm" onclick="deleteNote('${n.id}')">Delete</button>
+              </div>
               <small>${n.createdAt || ""}</small><br/>
               <button class="btn ${n.paid ? "secondary" : "green"}" onclick="approvePack('${n.id}')">
                 ${n.paid ? "Coins Added ✓" : `Confirm & Add ${n.details?.coins || 0} Coins`}
@@ -239,8 +365,13 @@
             const acctExists = Boolean(accounts[key]);
             return `
               <div class="card">
-                <strong>${g.userName}</strong> <small>(${g.email})</small>
-                ${!acctExists ? `<div style="margin-top:4px;"><small style="color:#b45309;">Account not found in this browser's localStorage.</small></div>` : ""}
+                <div class="card-head">
+                  <div>
+                    <strong>${g.userName}</strong> <small>(${g.email})</small>
+                    ${!acctExists ? `<div><small style="color:#b45309;">Account not found in this browser's localStorage.</small></div>` : ""}
+                  </div>
+                  <button class="btn danger sm" onclick="deleteThread('${g.email}')">Delete</button>
+                </div>
                 <div class="chat-thread">
                   ${g.items.map(m => `
                     <div class="bubble ${m.sender}">
@@ -255,24 +386,22 @@
                 </div>
                 <div class="reply-row">
                   <select id="grant-${safeId}">
-                    <option value="font:'Playfair Display', Georgia, serif">Font: Playfair Display</option>
-                    <option value="font:'Lora', Georgia, serif">Font: Lora</option>
-                    <option value="font:'Merriweather', Georgia, serif">Font: Merriweather</option>
-                    <option value="font:'Cormorant Garamond', Georgia, serif">Font: Cormorant Garamond</option>
-                    <option value="font:'Cinzel', Georgia, serif">Font: Cinzel</option>
-                    <option value="font:'Dancing Script', cursive">Font: Dancing Script</option>
-                    <option value="font:'Pacifico', cursive">Font: Pacifico</option>
-                    <option value="font:'Caveat', cursive">Font: Caveat</option>
-                    <option value="font:'Bebas Neue', Arial, sans-serif">Font: Bebas Neue</option>
-                    <option value="font:'Oswald', Arial, sans-serif">Font: Oswald</option>
-                    <option value="font:'Space Grotesk', Arial, sans-serif">Font: Space Grotesk</option>
-                    <option value="font:'Raleway', Arial, sans-serif">Font: Raleway</option>
-                    <option value="font:'Courier New', monospace">Font: Courier New</option>
-                    <option value="ai:classic">Classic AI (3 months)</option>
-                    <option value="ai:standard">Standard AI (1 year)</option>
-                    <option value="coins:10">Add 10 Coins</option>
-                    <option value="coins:25">Add 25 Coins</option>
-                    <option value="coins:100">Add 100 Coins</option>
+                    <option value="font:'Playfair Display', Georgia, serif">Font: Playfair Display (₦400)</option>
+                    <option value="font:'Lora', Georgia, serif">Font: Lora (₦400)</option>
+                    <option value="font:'Merriweather', Georgia, serif">Font: Merriweather (₦400)</option>
+                    <option value="font:'Cormorant Garamond', Georgia, serif">Font: Cormorant Garamond (₦400)</option>
+                    <option value="font:'Cinzel', Georgia, serif">Font: Cinzel (₦400)</option>
+                    <option value="font:'Dancing Script', cursive">Font: Dancing Script (₦400)</option>
+                    <option value="font:'Pacifico', cursive">Font: Pacifico (₦400)</option>
+                    <option value="font:'Caveat', cursive">Font: Caveat (₦400)</option>
+                    <option value="font:'Bebas Neue', Arial, sans-serif">Font: Bebas Neue (₦400)</option>
+                    <option value="font:'Oswald', Arial, sans-serif">Font: Oswald (₦400)</option>
+                    <option value="font:'Space Grotesk', Arial, sans-serif">Font: Space Grotesk (₦400)</option>
+                    <option value="font:'Raleway', Arial, sans-serif">Font: Raleway (₦400)</option>
+                    <option value="font:'Courier New', monospace">Font: Courier New (₦400)</option>
+                    <option value="coins:10">Add 10 Coins (₦1,000)</option>
+                    <option value="coins:25">Add 25 Coins (₦1,500)</option>
+                    <option value="coins:100">Add 100 Coins (₦3,000)</option>
                   </select>
                   <button class="btn green" style="margin-top:0;" onclick="grantPack('${g.email}', '${safeId}')">Grant Pack</button>
                 </div>
@@ -282,10 +411,29 @@
         : `<p>No payment messages yet. When a user clicks a pack in !nkly, their chat shows up here.</p>`;
     }
 
+    window.deleteNote = id => {
+      if (!confirm("Delete this item from Admin?")) return;
+      const st = loadState();
+      st.adminNotifications = (st.adminNotifications || []).filter(n => n.id !== id);
+      saveState(st);
+      renderAdmin();
+    };
+
+    window.deleteThread = email => {
+      const key = normEmail(email);
+      if (!confirm(`Delete all messages for ${key}?`)) return;
+      const st = loadState();
+      st.messages = (st.messages || []).filter(m => normEmail(m.userEmail) !== key);
+      saveState(st);
+      renderAdmin();
+    };
+
     window.markPaid = id => {
       const st = loadState();
       const n = (st.adminNotifications || []).find(x => x.id === id);
-      if (n) n.paid = true;
+      if (!n || n.paid) return;
+      n.paid = true;
+      st.ledger.payoutsNaira = (st.ledger.payoutsNaira || 0) + Number(n.details?.naira || 1000);
       saveState(st);
       renderAdmin();
     };
@@ -297,7 +445,10 @@
       const emailKey = normEmail(n.details?.email);
       const acct = st.accounts?.[emailKey];
       if (!acct) return alert("Account not found in this browser's localStorage.");
-      if (n.details?.coins) acct.coins = (acct.coins || 0) + Number(n.details.coins);
+      const coins = Number(n.details?.coins || 0);
+      const naira = Number(n.details?.naira || COIN_NAIRA_MAP[coins] || 0);
+      acct.coins = (acct.coins || 0) + coins;
+      st.ledger.revenueNaira = (st.ledger.revenueNaira || 0) + naira;
       n.paid = true;
       saveState(st);
       renderAdmin();
@@ -328,25 +479,17 @@
       const acct = st.accounts?.[key];
       if (!acct) return alert("Account not found in this browser's localStorage.");
 
-      const now = Date.now();
       let label = "";
-
       if (val.startsWith("font:")) {
         const fontCss = val.slice(5);
         acct.unlockedFonts = acct.unlockedFonts || ["Arial"];
         if (!acct.unlockedFonts.includes(fontCss)) acct.unlockedFonts.push(fontCss);
+        st.ledger.revenueNaira = (st.ledger.revenueNaira || 0) + 400;
         label = `Font "${fontCss.split(",")[0].replace(/'/g, "")}" unlocked`;
-      } else if (val === "ai:classic") {
-        acct.aiPlan = "classic";
-        acct.aiExpiresAt = now + 90 * 24 * 60 * 60 * 1000;
-        label = "Classic AI (3 months) activated";
-      } else if (val === "ai:standard") {
-        acct.aiPlan = "standard";
-        acct.aiExpiresAt = now + 365 * 24 * 60 * 60 * 1000;
-        label = "Standard AI (1 year) activated";
       } else if (val.startsWith("coins:")) {
         const amt = Number(val.slice(6)) || 0;
         acct.coins = (acct.coins || 0) + amt;
+        st.ledger.revenueNaira = (st.ledger.revenueNaira || 0) + (COIN_NAIRA_MAP[amt] || 0);
         label = `${amt} coins added`;
       }
 
@@ -364,8 +507,10 @@
       renderAdmin();
     };
 
-    renderAdmin();
-    window.addEventListener("storage", renderAdmin);
+    setUnlocked(sessionStorage.getItem(SESSION_KEY) === "1");
+    window.addEventListener("storage", () => {
+      if (sessionStorage.getItem(SESSION_KEY) === "1") renderAdmin();
+    });
   </script>
 </body>
 </html>
