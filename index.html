@@ -92,7 +92,6 @@
     .screen { display: none; padding: 20px; }
     .screen.active { display: block; }
 
-    /* Full-screen Story Reader */
     #screen-reader {
       padding: 0 0 40px;
       max-width: none;
@@ -213,7 +212,7 @@
       flex-direction: column;
       align-items: center;
       gap: 4px;
-      min-width: 84px;
+      min-width: 104px;
     }
     .save-side {
       position: sticky;
@@ -398,7 +397,6 @@
           <button class="btn secondary" id="logoutBtn">Log out</button>
           <button class="btn secondary" id="switchAcctBtn">Switch accounts</button>
           <button class="btn secondary" id="helpBtn">Help</button>
-          <a class="btn secondary" href="admin.html">Admin Portal</a>
         </div>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
@@ -424,8 +422,7 @@
 
       <div class="toolbar">
         <button class="tool-btn" id="fontToolBtn"><span>🌀</span><span>Font</span></button>
-        <button class="tool-btn" id="aiToolBtn"><span>🤖</span><span>AI</span></button>
-        <button class="tool-btn" id="picsToolBtn"><span>🖼️</span><span>Pictures</span></button>
+        <button class="tool-btn" id="picsToolBtn"><span>🖼️</span><span>Import Photos</span></button>
       </div>
 
       <div class="editor-layout">
@@ -442,6 +439,8 @@
     </nav>
   </div>
 
+  <input id="photoFileInput" type="file" accept="image/*" style="display:none;" />
+
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal" id="modalBox"></div>
   </div>
@@ -453,25 +452,23 @@
     const UNLOCK_COST = 7;
 
     const READER_PACKS = [
-      { name: "Starter Coins", coins: 5, amount: "5 Coins", price: "₦500" },
-      { name: "Mini Coins", coins: 10, amount: "10 Coins", price: "₦1,000" },
-      { name: "Mega Vault", coins: 6000, amount: "6,000 Coins", price: "₦6,000" },
-      { name: "Snack Pack", coins: 15, amount: "15 Coins", price: "₦1,200" },
-      { name: "Binge Pack", coins: 25, amount: "25 Coins", price: "₦1,500" },
-      { name: "Plot Twist", coins: 40, amount: "40 Coins", price: "₦2,000" },
-      { name: "Chapter Crate", coins: 60, amount: "60 Coins", price: "₦2,500" },
-      { name: "Reader Bag", coins: 100, amount: "100 Coins", price: "₦3,000" },
-      { name: "Page Turner", coins: 200, amount: "200 Coins", price: "₦3,500" },
-      { name: "Bookworm", coins: 500, amount: "500 Coins", price: "₦4,000" },
-      { name: "Lore Chest", coins: 1000, amount: "1,000 Coins", price: "₦4,300" },
-      { name: "Ink Hoard", coins: 2500, amount: "2,500 Coins", price: "₦4,600" },
-      { name: "Royal Coins", coins: 5000, amount: "5,000 Coins", price: "₦4,900" }
+      { name: "Starter Coins", coins: 5, amount: "5 Coins", price: "₦500", naira: 500 },
+      { name: "Mini Coins", coins: 10, amount: "10 Coins", price: "₦1,000", naira: 1000 },
+      { name: "Mega Vault", coins: 6000, amount: "6,000 Coins", price: "₦6,000", naira: 6000 },
+      { name: "Snack Pack", coins: 15, amount: "15 Coins", price: "₦1,200", naira: 1200 },
+      { name: "Binge Pack", coins: 25, amount: "25 Coins", price: "₦1,500", naira: 1500 },
+      { name: "Plot Twist", coins: 40, amount: "40 Coins", price: "₦2,000", naira: 2000 },
+      { name: "Chapter Crate", coins: 60, amount: "60 Coins", price: "₦2,500", naira: 2500 },
+      { name: "Reader Bag", coins: 100, amount: "100 Coins", price: "₦3,000", naira: 3000 },
+      { name: "Page Turner", coins: 200, amount: "200 Coins", price: "₦3,500", naira: 3500 },
+      { name: "Bookworm", coins: 500, amount: "500 Coins", price: "₦4,000", naira: 4000 },
+      { name: "Lore Chest", coins: 1000, amount: "1,000 Coins", price: "₦4,300", naira: 4300 },
+      { name: "Ink Hoard", coins: 2500, amount: "2,500 Coins", price: "₦4,600", naira: 4600 },
+      { name: "Royal Coins", coins: 5000, amount: "5,000 Coins", price: "₦4,900", naira: 4900 }
     ];
 
     const WRITER_PACKS = [
-      { id: "font", name: "Unlock 1 Font", amount: "1 Font", price: "₦400" },
-      { id: "classic", name: "Classic AI", amount: "Unlimited AI (3 months)", price: "₦1,000" },
-      { id: "standard", name: "Standard AI", amount: "Unlimited AI (1 year)", price: "₦3,500" }
+      { id: "font", name: "Unlock 1 Font", amount: "1 Font", price: "₦400", naira: 400 }
     ];
 
     const FONTS = [
@@ -497,16 +494,23 @@
       stories: [],
       adminNotifications: [],
       messages: [],
-      draftStory: null
+      draftStory: null,
+      ledger: { revenueNaira: 0, payoutsNaira: 0 }
     });
 
     let state = loadState();
     let lastScreenBeforeReader = "home";
+    let pendingPhotoCallback = null;
 
     function normEmail(e) { return (e || "").trim().toLowerCase(); }
     function loadState() {
       try {
-        return { ...defaultState(), ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return {
+          ...defaultState(),
+          ...parsed,
+          ledger: { revenueNaira: 0, payoutsNaira: 0, ...(parsed.ledger || {}) }
+        };
       } catch {
         return defaultState();
       }
@@ -515,14 +519,11 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
-        alert("Storage full: try a shorter prompt or clear old test covers.");
+        alert("Storage full: choose a smaller photo or remove old drafts.");
       }
     }
     function currentUser() {
       return state.currentEmail ? state.accounts[state.currentEmail] : null;
-    }
-    function hasUnlimitedAi(u) {
-      return Boolean(u && u.aiPlan && u.aiExpiresAt && Date.now() < u.aiExpiresAt);
     }
 
     function pushAdminNote(type, text, details = {}) {
@@ -549,6 +550,42 @@
       }
     }
 
+    const photoFileInput = document.getElementById("photoFileInput");
+    function pickPhotoFromDevice(onDone) {
+      pendingPhotoCallback = onDone;
+      photoFileInput.value = "";
+      photoFileInput.click();
+    }
+    photoFileInput.onchange = () => {
+      const file = photoFileInput.files?.[0];
+      if (!file || !pendingPhotoCallback) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 540;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compactUrl = canvas.toDataURL("image/jpeg", 0.72);
+
+          const u = currentUser();
+          if (u) {
+            u.importedPhotos = [compactUrl, ...(u.importedPhotos || []).slice(0, 11)];
+            saveState();
+          }
+          const cb = pendingPhotoCallback;
+          pendingPhotoCallback = null;
+          cb(compactUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
     document.getElementById("loadBtn").onclick = () => {
       document.getElementById("splash").style.display = "none";
       document.getElementById("app").style.display = "block";
@@ -572,7 +609,7 @@
     function closeModal() { backdrop.classList.remove("open"); }
     backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
 
-    function openPaymentChat(packLabel = "", readerPackCoins = 0) {
+    function openPaymentChat(packLabel = "", readerPackCoins = 0, readerPackNaira = 0) {
       const u = currentUser();
       if (!u) {
         openModal(`
@@ -586,7 +623,7 @@
       if (packLabel && u.role !== "writer" && readerPackCoins > 0) {
         const displayName = u.writerInfo ? u.writerInfo.first : u.email;
         pushAdminNote("reader_pack", `${displayName} requested ${packLabel}`, {
-          email: u.email, coins: readerPackCoins, packLabel
+          email: u.email, coins: readerPackCoins, naira: readerPackNaira, packLabel
         });
       }
 
@@ -628,7 +665,7 @@
       };
       renderChat();
     }
-    document.getElementById("openChatBtn").onclick = () => openPaymentChat("", 0);
+    document.getElementById("openChatBtn").onclick = () => openPaymentChat("", 0, 0);
 
     document.getElementById("authEnterBtn").onclick = () => {
       const email = normEmail(document.getElementById("authEmail").value);
@@ -643,8 +680,7 @@
         state.accounts[email] = {
           email, phone, role: null, writerInfo: null, coins: 0,
           readIds: [], unlockedStoryIds: [], unlockedFonts: ["Arial"],
-          aiPlan: null, aiExpiresAt: 0,
-          aiHistory: [], aiImages: [], aiUsedToday: 0, aiDay: new Date().toDateString()
+          importedPhotos: []
         };
       }
       state.currentEmail = email;
@@ -711,7 +747,7 @@
       let draft = { cover: "", title: "" };
       openModal(`
         <h3>Publish a Story</h3>
-        <div class="cover-drop" id="coverDrop"><span style="font-size:2rem;">+</span><span>Add photo</span></div>
+        <div class="cover-drop" id="coverDrop"><span style="font-size:2rem;">+</span><span>Import photo</span></div>
         <input id="newStoryTitle" placeholder="Title name" />
         <button class="btn accent" id="enterStoryBtn" disabled>Enter</button>
       `);
@@ -721,7 +757,7 @@
       const sync = () => { enterBtn.disabled = !(draft.cover && titleInput.value.trim()); };
       titleInput.oninput = sync;
 
-      drop.onclick = () => openAiGeneratorModal(url => {
+      drop.onclick = () => pickPhotoFromDevice(url => {
         draft.cover = url;
         drop.style.backgroundImage = `url("${url}")`;
         drop.innerHTML = "";
@@ -739,58 +775,6 @@
       };
     };
 
-    function openAiGeneratorModal(onPickImage) {
-      const u = currentUser();
-      const today = new Date().toDateString();
-      if (u.aiDay !== today) { u.aiDay = today; u.aiUsedToday = 0; }
-      const unlimited = hasUnlimitedAi(u);
-
-      openModal(`
-        <h3>!nkly AI Image Studio</h3>
-        <p style="color:var(--muted); font-size:0.85rem;">${unlimited ? `Unlimited AI (${u.aiPlan}) active` : `Free limit: 2/day (Used today: ${u.aiUsedToday})`}</p>
-        <input id="aiPrompt" placeholder="Describe the picture you want..." />
-        <button class="btn accent" id="genAiBtn">Generate</button>
-        <div id="aiStatus" style="margin:10px 0;"></div>
-        <div class="grid" id="aiGalleryModal"></div>
-      `);
-
-      const renderGallery = () => {
-        document.getElementById("aiGalleryModal").innerHTML = (u.aiImages || []).map((src, i) => `
-          <div class="story-card" onclick="window.__pickAi(${i})">
-            <img src="${src}" style="width:100%; height:110px; object-fit:cover; display:block;" />
-          </div>
-        `).join("");
-      };
-      window.__pickAi = i => { if (onPickImage) onPickImage(u.aiImages[i]); closeModal(); };
-      renderGallery();
-
-      document.getElementById("genAiBtn").onclick = () => {
-        const prompt = document.getElementById("aiPrompt").value.trim();
-        if (!prompt) return;
-        if (!unlimited && u.aiUsedToday >= 2) return alert("Daily free AI limit (2/day) reached.");
-        document.getElementById("aiStatus").textContent = "In-app loading...";
-        setTimeout(() => {
-          const canvas = document.createElement("canvas");
-          canvas.width = 320; canvas.height = 420;
-          const ctx = canvas.getContext("2d");
-          const hue = (prompt.length * 41) % 360;
-          ctx.fillStyle = `hsl(${hue}, 60%, 20%)`;
-          ctx.fillRect(0, 0, 320, 420);
-          ctx.fillStyle = "#fff";
-          ctx.font = "bold 24px Arial";
-          ctx.fillText("!nkly AI", 24, 54);
-          ctx.font = "18px Arial";
-          ctx.fillText(prompt.slice(0, 28), 24, 210);
-          const url = canvas.toDataURL("image/jpeg", 0.72);
-          u.aiUsedToday += 1;
-          u.aiImages = [url, ...(u.aiImages || []).slice(0, 5)];
-          saveState();
-          renderGallery();
-          if (onPickImage) { onPickImage(url); closeModal(); }
-        }, 300);
-      };
-    }
-
     document.getElementById("fontToolBtn").onclick = () => {
       const u = currentUser();
       const unlocked = u?.unlockedFonts || ["Arial"];
@@ -800,7 +784,7 @@
           const ok = unlocked.includes(f);
           const label = f.split(",")[0].replace(/'/g, "");
           return `<button class="btn ${ok ? "accent" : "secondary"}" style="width:100%; margin-bottom:8px; font-family:${f};"
-            onclick="${ok ? `setEditorFont('${encodeURIComponent(f)}')` : `openPaymentChat('Unlock Font: ${label} (₦400)', 0)`}">
+            onclick="${ok ? `setEditorFont('${encodeURIComponent(f)}')` : `openPaymentChat('Unlock Font: ${label} (₦400)', 0, 400)`}">
             ${label} ${ok ? "" : "🔒 (₦400)"}
           </button>`;
         }).join("")}
@@ -813,14 +797,24 @@
       saveState();
       closeModal();
     };
-    document.getElementById("aiToolBtn").onclick = () => openAiGeneratorModal(() => {
-      document.getElementById("editorBody").value += `\n[Image inserted]\n`;
-    });
+
     document.getElementById("picsToolBtn").onclick = () => {
-      const imgs = currentUser()?.aiImages || [];
-      openModal(`<h3>Pictures</h3>${imgs.map((src, i) => `<img src="${src}" onclick="insertPic(${i})" style="width:100%; height:140px; object-fit:cover; border-radius:12px; margin-bottom:8px; cursor:pointer;" />`).join("") || "<p>No pictures yet.</p>"}`);
+      const imgs = currentUser()?.importedPhotos || [];
+      openModal(`
+        <h3>Imported Photos</h3>
+        <button class="btn accent" style="width:100%; margin-bottom:12px;" id="pickNewPhotoBtn">+ Choose Photo from Device</button>
+        ${imgs.map((src, i) => `
+          <img src="${src}" onclick="insertPic(${i})" style="width:100%; height:140px; object-fit:cover; border-radius:12px; margin-bottom:8px; cursor:pointer;" />
+        `).join("") || "<p>No photos imported yet.</p>"}
+      `);
+      document.getElementById("pickNewPhotoBtn").onclick = () => {
+        pickPhotoFromDevice(() => {
+          document.getElementById("editorBody").value += `\n[Photo #1]\n`;
+          closeModal();
+        });
+      };
     };
-    window.insertPic = i => { document.getElementById("editorBody").value += `\n[AI Picture #${i + 1}]\n`; closeModal(); };
+    window.insertPic = i => { document.getElementById("editorBody").value += `\n[Photo #${i + 1}]\n`; closeModal(); };
 
     document.getElementById("saveStoryBtn").onclick = () => {
       const u = currentUser();
@@ -871,7 +865,7 @@
         if (s.views >= 5000 && !s.adminMilestoneSent) {
           s.adminMilestoneSent = true;
           pushAdminNote("milestone", `${s.author} has 5,000 views on "${s.title}" (Pay ₦1,000 at end of month)`, {
-            storyId: s.id, author: s.author, title: s.title, amount: "₦1,000"
+            storyId: s.id, author: s.author, title: s.title, amount: "₦1,000", naira: 1000
           });
         }
         if (u && !u.readIds.includes(id)) u.readIds.push(id);
@@ -947,13 +941,13 @@
       document.getElementById("packsTitle").textContent = isWriter ? "Writer Packs" : "Reader Packs";
       const list = isWriter ? WRITER_PACKS : READER_PACKS;
       document.getElementById("packsList").innerHTML = list.map(p => `
-        <div class="pack-card" onclick="onPackClick('${p.id || ""}', '${p.name} — ${p.amount} (${p.price})', ${p.coins || 0})">
+        <div class="pack-card" onclick="onPackClick('${p.id || ""}', '${p.name} — ${p.amount} (${p.price})', ${p.coins || 0}, ${p.naira || 0})">
           <strong>${p.name}</strong><div style="color:var(--muted); font-size:0.9rem; margin-top:4px;">${p.amount}</div><div class="pack-price">${p.price}</div>
         </div>
       `).join("");
     }
 
-    window.onPackClick = (id, label, coins) => {
+    window.onPackClick = (id, label, coins, naira) => {
       if (id === "font") {
         openModal(`
           <h3>Unlock 1 Font (₦400)</h3>
@@ -962,11 +956,11 @@
         `);
         document.getElementById("fontPayEnter").onclick = () => {
           const chosen = decodeURIComponent(document.getElementById("fontPick").value).split(",")[0].replace(/'/g, "");
-          openPaymentChat(`Font "${chosen}" (₦400)`, 0);
+          openPaymentChat(`Font "${chosen}" (₦400)`, 0, 400);
         };
         return;
       }
-      openPaymentChat(label, coins);
+      openPaymentChat(label, coins, naira);
     };
 
     function renderHeader() {
